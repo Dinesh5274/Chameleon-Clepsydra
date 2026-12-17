@@ -451,11 +451,34 @@
         ctx.save();
         ctx.translate(n.x, n.y);
 
+        // Soft glow around the selected vessel.
+        if (sel) {
+            const glowPulse = 0.75 + Math.sin(time * 3) * 0.12;
+            const vesselGlow = ctx.createRadialGradient(
+                0, 0, 18,
+                0, 0, 78
+            );
+
+            vesselGlow.addColorStop(
+                0,
+                `rgba(190, 218, 151, ${0.16 * glowPulse})`
+            );
+            vesselGlow.addColorStop(
+                0.55,
+                `rgba(150, 195, 123, ${0.09 * glowPulse})`
+            );
+            vesselGlow.addColorStop(1, 'rgba(150, 195, 123, 0)');
+
+            ctx.fillStyle = vesselGlow;
+            ctx.beginPath();
+            ctx.arc(0, 0, 78, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
         ctx.fillStyle = '#101b17';
         ctx.strokeStyle = sel ? '#d5c28d' : '#789078';
         ctx.lineWidth = sel ? 3 : 2;
-
-        ctx.beginPath();
+                ctx.beginPath();
         ctx.roundRect(-48, -62, 96, 128, 17);
         ctx.fill();
         ctx.stroke();
@@ -486,15 +509,62 @@
         liquid.addColorStop(1, p.color);
 
         ctx.fillStyle = liquid;
-        ctx.fillRect(-27, top, 54, 50);
 
-        ctx.globalAlpha = 0.35;
+        // Gently animated liquid surface.
+        const wavePhase = time * 2.4 + (n.phase || 0);
+        const waveHeight = 1.8;
+        const surfaceY = top + Math.sin(wavePhase) * 0.8;
+
+        ctx.beginPath();
+        ctx.moveTo(-27, surfaceY);
+
+        for (let x = -27; x <= 27; x += 3) {
+            const waveY = surfaceY +
+                Math.sin((x / 54) * Math.PI * 2 + wavePhase) * waveHeight;
+            ctx.lineTo(x, waveY);
+        }
+
+        ctx.lineTo(27, 44);
+        ctx.lineTo(-27, 44);
+        ctx.closePath();
+        ctx.fill();
+
+        // Soft moving highlight across the liquid surface.
+        ctx.globalAlpha = 0.38;
         ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1.2;
+
+        ctx.beginPath();
+        for (let x = -26; x <= 26; x += 3) {
+            const waveY = surfaceY +
+                Math.sin((x / 54) * Math.PI * 2 + wavePhase) * waveHeight;
+
+            if (x === -26) {
+                ctx.moveTo(x, waveY);
+            } else {
+                ctx.lineTo(x, waveY);
+            }
+        }
+        ctx.stroke();
+
+        // Faint secondary ripple.
+        ctx.globalAlpha = 0.12;
+        ctx.strokeStyle = p.glow;
         ctx.lineWidth = 1;
 
         ctx.beginPath();
-        ctx.moveTo(-26, top + 2);
-        ctx.quadraticCurveTo(0, top - 3, 26, top + 2);
+        ctx.moveTo(
+            -18,
+            surfaceY + 10 + Math.sin(wavePhase * 0.8) * 1.5
+        );
+
+        ctx.quadraticCurveTo(
+            0,
+            surfaceY + 8 + Math.cos(wavePhase) * 1.5,
+            18,
+            surfaceY + 10 + Math.sin(wavePhase * 0.8 + 1) * 1.5
+        );
+
         ctx.stroke();
 
         ctx.restore();
@@ -625,14 +695,12 @@
     }
 
     // ==========================================
-    // GHOST RIDER-INSPIRED CHAMELEON SKULL
+    // CHAMELEON SKULL FLAMES
     // ==========================================
 
     function drawFlames() {
         const flicker = Math.sin(time * 13) * 3;
         const flicker2 = Math.cos(time * 9) * 2;
-
-        // Outer flames.
 
         ctx.save();
 
@@ -654,7 +722,6 @@
         // Left flame.
 
         ctx.beginPath();
-
         ctx.moveTo(-17, -10);
 
         ctx.bezierCurveTo(
@@ -681,7 +748,6 @@
         // Right flame.
 
         ctx.beginPath();
-
         ctx.moveTo(14, -10);
 
         ctx.bezierCurveTo(
@@ -708,7 +774,6 @@
         // Central flame.
 
         ctx.beginPath();
-
         ctx.moveTo(-9, -35);
 
         ctx.bezierCurveTo(
@@ -761,8 +826,6 @@
         const jawMove = Math.sin(time * 4) * 1.2;
 
         ctx.save();
-
-        // Flame glow behind the skull.
 
         ctx.shadowColor = '#ff4b12';
         ctx.shadowBlur = 25;
@@ -958,8 +1021,7 @@
 
         ctx.restore();
     }
-
-    // ==========================================
+        // ==========================================
     // SENTRY CHARACTER
     // ==========================================
 
@@ -1010,12 +1072,9 @@
 
         ctx.stroke();
 
-        // Ghost Rider-style flames.
+        // Animated flames and chameleon skull.
 
         drawFlames();
-
-        // Flaming chameleon skull.
-
         drawChameleonSkull();
 
         // Burning aura.
@@ -1185,7 +1244,11 @@
         if (gameState === 'playing') {
             time += dt;
 
+            // Noise gradually decreases.
+
             noise = Math.max(0, noise - dt * 8);
+
+            // Update liquid levels.
 
             nodes.forEach((n, i) => {
                 n.level = Math.max(
@@ -1194,6 +1257,8 @@
                 );
             });
 
+            // Sentry movement.
+
             if (stages[level].sentry) {
                 sentryX = 480 + Math.sin(time * 0.8) * 260;
 
@@ -1201,6 +1266,8 @@
                     finish(false);
                 }
             }
+
+            // Predator eye detection.
 
             if (stages[level].eyes) {
                 eyeCooldown -= dt;
@@ -1332,27 +1399,15 @@
     // BUTTON EVENTS
     // ==========================================
 
-    $('flowUp').onclick = () => {
-        changeFlow(0.25);
-    };
+    $('flowUp').onclick = () => changeFlow(0.25);
+    $('flowDown').onclick = () => changeFlow(-0.25);
 
-    $('flowDown').onclick = () => {
-        changeFlow(-0.25);
-    };
-
-    $('pigmentPrev').onclick = () => {
-        changePigment(-1);
-    };
-
-    $('pigmentNext').onclick = () => {
-        changePigment(1);
-    };
+    $('pigmentPrev').onclick = () => changePigment(-1);
+    $('pigmentNext').onclick = () => changePigment(1);
 
     $('gateBtn').onclick = openGate;
 
-    $('restartBtn').onclick = () => {
-        resetStage(level);
-    };
+    $('restartBtn').onclick = () => resetStage(level);
 
     $('startBtn').addEventListener('click', () => {
         resetStage(0);
