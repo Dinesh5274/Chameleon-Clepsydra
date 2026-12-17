@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chameleon Clepsydra — Chromatic Jungle Simulation</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+ <header class="top">
+  <div><div class="eyebrow">Field simulation · Chromatic jungle series</div><h1 class="title">Chameleon Clepsydra</h1><div class="subtitle">Tune the pigment. Read the vessel. Open the gate between the sentry's breaths.</div></div>
+  <div class="pill" id="levelTag">LEVEL 01 · GUIDED FLOW</div>
+ </header>
+ <div class="stage">
+  <canvas id="game" width="960" height="600" aria-label="Chameleon Clepsydra game scene"></canvas>
+  <div class="overlay" id="intro">
+   <div class="modal"><div class="eyebrow">Chromatic jungle · Simulation 01</div><h2>Listen to the vines.</h2><p>Each clepsydra vessel rises and falls with its flow setting. Match the required pigment and liquid level, then release the gate. In the deeper jungle, sound-sensitive sentries and camouflage eyes punish rushed adjustments.</p><button class="primary" id="startBtn">ENTER THE VINES</button></div>
+  </div>
+  <div class="overlay" id="end" style="display:none"><div class="modal"><div class="eyebrow" id="endEyebrow">Simulation result</div><h2 id="endTitle">Stage complete</h2><p id="endText"></p><button class="primary" id="endBtn">CONTINUE</button></div></div>
+</div>
+ <section class="hud">
+  <div class="stat"><label>Selected node</label><strong id="nodeStat">Vine A</strong></div>
+  <div class="stat"><label>Vessel level</label><strong id="levelStat">42%</strong></div>
+  <div class="stat"><label>Required match</label><strong id="targetStat">AMBER · 65%</strong></div>
+  <div class="stat"><label>Noise signature</label><strong id="noiseStat">0%</strong></div>
+ </section>
+ <div class="below">
+  <div class="brief"><h3>Clepsydra controls</h3><p id="instruction">Select a vine node, adjust its flow, shift pigment, and open the gate when the vessel aligns with the target band.</p>
+   <div class="controls"><button id="flowDown">− FLOW</button><button id="flowUp">+ FLOW</button><button id="pigmentPrev">◀ PIGMENT</button><button id="pigmentNext">PIGMENT ▶</button><button class="primary" id="gateBtn">OPEN GATE · SPACE</button></div>
+   <div class="help">Keyboard: 1–3 select a node · W/S adjust flow · Q/E shift pigment · Space open gate · R restart level. Mouse: click a node panel in the scene.</div>
+  </div>
+  <div class="brief"><h3>Field notes</h3><p id="fieldNotes">The calm starter route teaches the rhythm. A successful gate opening requires the vessel to sit inside the matching level band with the correct pigment.</p>
+   <div class="controls"><button id="restartBtn">↻ RESTART LEVEL</button><button id="soundBtn">SOUND: OFF</button></div>
+  </div>
+ </div>
+</div>
+<script src="script.js" defer></script>
+</body></html>
