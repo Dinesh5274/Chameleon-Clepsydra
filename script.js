@@ -1332,15 +1332,27 @@
     // BUTTON EVENTS
     // ==========================================
 
-    $('flowUp').onclick = () => changeFlow(0.25);
-    $('flowDown').onclick = () => changeFlow(-0.25);
+    $('flowUp').onclick = () => {
+        changeFlow(0.25);
+    };
 
-    $('pigmentPrev').onclick = () => changePigment(-1);
-    $('pigmentNext').onclick = () => changePigment(1);
+    $('flowDown').onclick = () => {
+        changeFlow(-0.25);
+    };
+
+    $('pigmentPrev').onclick = () => {
+        changePigment(-1);
+    };
+
+    $('pigmentNext').onclick = () => {
+        changePigment(1);
+    };
 
     $('gateBtn').onclick = openGate;
 
-    $('restartBtn').onclick = () => resetStage(level);
+    $('restartBtn').onclick = () => {
+        resetStage(level);
+    };
 
     $('startBtn').addEventListener('click', () => {
         resetStage(0);
