@@ -164,6 +164,10 @@
         nodes[selected].pig =
             (nodes[selected].pig + delta + 4) % 4;
 
+        // Trigger a short animation when the pigment changes.
+        nodes[selected].pigmentPulse = 1;
+        nodes[selected].pigmentChangedAt = time;
+
         addNoise(9);
         updateHud();
     }
@@ -382,9 +386,7 @@
             );
 
             ctx.fill();
-        }
-
-        // Central walkway.
+        }        // Central walkway.
 
         ctx.fillStyle = '#26352d';
 
@@ -451,9 +453,11 @@
         ctx.save();
         ctx.translate(n.x, n.y);
 
-        // Soft glow around the selected vessel.
+        // Selected vessel glow.
+
         if (sel) {
             const glowPulse = 0.75 + Math.sin(time * 3) * 0.12;
+
             const vesselGlow = ctx.createRadialGradient(
                 0, 0, 18,
                 0, 0, 78
@@ -463,11 +467,16 @@
                 0,
                 `rgba(190, 218, 151, ${0.16 * glowPulse})`
             );
+
             vesselGlow.addColorStop(
                 0.55,
                 `rgba(150, 195, 123, ${0.09 * glowPulse})`
             );
-            vesselGlow.addColorStop(1, 'rgba(150, 195, 123, 0)');
+
+            vesselGlow.addColorStop(
+                1,
+                'rgba(150, 195, 123, 0)'
+            );
 
             ctx.fillStyle = vesselGlow;
             ctx.beginPath();
@@ -475,10 +484,13 @@
             ctx.fill();
         }
 
+        // Vessel body.
+
         ctx.fillStyle = '#101b17';
         ctx.strokeStyle = sel ? '#d5c28d' : '#789078';
         ctx.lineWidth = sel ? 3 : 2;
-                ctx.beginPath();
+
+        ctx.beginPath();
         ctx.roundRect(-48, -62, 96, 128, 17);
         ctx.fill();
         ctx.stroke();
@@ -510,7 +522,8 @@
 
         ctx.fillStyle = liquid;
 
-        // Gently animated liquid surface.
+        // Smooth animated liquid surface.
+
         const wavePhase = time * 2.4 + (n.phase || 0);
         const waveHeight = 1.8;
         const surfaceY = top + Math.sin(wavePhase) * 0.8;
@@ -520,7 +533,9 @@
 
         for (let x = -27; x <= 27; x += 3) {
             const waveY = surfaceY +
-                Math.sin((x / 54) * Math.PI * 2 + wavePhase) * waveHeight;
+                Math.sin((x / 54) * Math.PI * 2 + wavePhase) *
+                waveHeight;
+
             ctx.lineTo(x, waveY);
         }
 
@@ -529,15 +544,18 @@
         ctx.closePath();
         ctx.fill();
 
-        // Soft moving highlight across the liquid surface.
+        // Moving liquid highlight.
+
         ctx.globalAlpha = 0.38;
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = 1.2;
 
         ctx.beginPath();
+
         for (let x = -26; x <= 26; x += 3) {
             const waveY = surfaceY +
-                Math.sin((x / 54) * Math.PI * 2 + wavePhase) * waveHeight;
+                Math.sin((x / 54) * Math.PI * 2 + wavePhase) *
+                waveHeight;
 
             if (x === -26) {
                 ctx.moveTo(x, waveY);
@@ -545,14 +563,17 @@
                 ctx.lineTo(x, waveY);
             }
         }
+
         ctx.stroke();
 
-        // Faint secondary ripple.
+        // Secondary ripple.
+
         ctx.globalAlpha = 0.12;
         ctx.strokeStyle = p.glow;
         ctx.lineWidth = 1;
 
         ctx.beginPath();
+
         ctx.moveTo(
             -18,
             surfaceY + 10 + Math.sin(wavePhase * 0.8) * 1.5
@@ -572,31 +593,80 @@
         // Target band.
 
         if (isTarget) {
-            let ty = 34 - (target.level / 100) * 72;
+            const targetY = 34 - (target.level / 100) * 72;
 
             ctx.strokeStyle = '#fff0b5';
             ctx.setLineDash([3, 3]);
             ctx.lineWidth = 2;
 
             ctx.beginPath();
-            ctx.moveTo(-36, ty);
-            ctx.lineTo(36, ty);
+            ctx.moveTo(-36, targetY);
+            ctx.lineTo(36, targetY);
             ctx.stroke();
 
             ctx.setLineDash([]);
         }
 
-        // Pigment bead.
+        // ======================================
+        // ANIMATED PIGMENT INDICATOR
+        // ======================================
+
+        const changeTime = n.pigmentChangedAt ?? -10;
+        const elapsed = time - changeTime;
+
+        const pulseProgress = Math.max(
+            0,
+            1 - elapsed / 0.65
+        );
+
+        const pulseRadius = 9 + (1 - pulseProgress) * 13;
+
+        // Expanding glow ring when pigment changes.
+
+        if (pulseProgress > 0) {
+            ctx.save();
+
+            ctx.globalAlpha = pulseProgress * 0.7;
+            ctx.strokeStyle = p.glow;
+            ctx.lineWidth = 2;
+            ctx.shadowColor = p.glow;
+            ctx.shadowBlur = 12;
+
+            ctx.beginPath();
+            ctx.arc(0, -52, pulseRadius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // Pulsating pigment bead.
+
+        const beadPulse = 1 + Math.sin(time * 4) * 0.08;
+
+        ctx.save();
+        ctx.translate(0, -52);
+        ctx.scale(beadPulse, beadPulse);
 
         ctx.fillStyle = p.color;
         ctx.shadowColor = p.glow;
-        ctx.shadowBlur = 12;
+        ctx.shadowBlur = 12 + Math.sin(time * 4) * 4;
 
         ctx.beginPath();
-        ctx.arc(0, -52, 7, 0, Math.PI * 2);
+        ctx.arc(0, 0, 7, 0, Math.PI * 2);
         ctx.fill();
 
+        // Glass-like highlight.
+
         ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+
+        ctx.beginPath();
+        ctx.arc(-2, -2, 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+
+        // Vessel labels.
 
         ctx.fillStyle = '#dce8d8';
         ctx.font = '600 11px Inter,Arial';
@@ -606,6 +676,8 @@
         ctx.fillStyle = '#a9bba9';
         ctx.font = '10px Inter,Arial';
         ctx.fillText(Math.round(n.level) + '%', 0, 98);
+
+        // Selected vessel outline.
 
         if (sel) {
             ctx.strokeStyle = '#e4d4a5';
@@ -618,8 +690,7 @@
 
         ctx.restore();
     }
-
-    // ==========================================
+        // ==========================================
     // GATE
     // ==========================================
 
@@ -822,10 +893,16 @@
         ctx.restore();
     }
 
+    // ==========================================
+    // CHAMELEON SKULL
+    // ==========================================
+
     function drawChameleonSkull() {
         const jawMove = Math.sin(time * 4) * 1.2;
 
         ctx.save();
+
+        // Flame glow behind the skull.
 
         ctx.shadowColor = '#ff4b12';
         ctx.shadowBlur = 25;
@@ -1229,79 +1306,50 @@
 
         ctx.fillText('NOISE', 24, 557);
     }
-
+        // ==========================================
+    // GAME UPDATE LOOP
     // ==========================================
-    // GAME LOOP
-    // ==========================================
 
-    function tick(ts) {
-        if (!last) last = ts;
+    let lastFrame = 0;
 
-        const dt = Math.min(0.04, (ts - last) / 1000);
+    function tick(timestamp) {
+        const delta = Math.min(
+            (timestamp - lastFrame) / 1000 || 0,
+            0.05
+        );
 
-        last = ts;
+        lastFrame = timestamp;
+        time += delta;
 
         if (gameState === 'playing') {
-            time += dt;
+            // Gradually reduce noise.
 
-            // Noise gradually decreases.
+            noise = Math.max(0, noise - delta * 2.5);
 
-            noise = Math.max(0, noise - dt * 8);
-
-            // Update liquid levels.
-
-            nodes.forEach((n, i) => {
-                n.level = Math.max(
-                    0,
-                    Math.min(100, n.level + n.flow * dt * 5)
-                );
-            });
-
-            // Sentry movement.
+            // Update sentry movement.
 
             if (stages[level].sentry) {
-                sentryX = 480 + Math.sin(time * 0.8) * 260;
-
-                if (noise > 90) {
-                    finish(false);
-                }
+                sentryX = 480 + Math.sin(time * 0.65) * 180;
             }
 
-            // Predator eye detection.
+            // Update predator-eye warning.
 
             if (stages[level].eyes) {
-                eyeCooldown -= dt;
-
-                if (eyeCooldown <= 0 && eyeNode < 0) {
-                    eyeNode = Math.floor(
-                        Math.random() * nodes.length
-                    );
-
-                    eyeAlert = 1.7;
-                    eyeCooldown = 5 + Math.random() * 2;
-                }
-
-                if (eyeNode >= 0) {
-                    eyeAlert -= dt;
-
-                    if (selected === eyeNode) {
-                        // Staying in the gaze raises risk.
-                    } else {
-                        eyeAlert -= dt * 0.9;
-                    }
-
-                    if (eyeAlert <= 0) {
-                        if (selected === eyeNode) {
-                            finish(false);
-                        } else {
-                            eyeNode = -1;
-                            eyeCooldown = 3.5;
-                        }
-                    }
-                }
+                eyeNode = noise > 65
+                    ? Math.floor(time * 2) % nodes.length
+                    : -1;
             }
 
-            updateHud();
+            // Update pigment indicator animations.
+
+            nodes.forEach(n => {
+                if (n.pigmentPulse > 0) {
+                    n.pigmentPulse = Math.max(
+                        0,
+                        n.pigmentPulse - delta * 1.8
+                    );
+                }
+            });
         }
 
         draw();
@@ -1313,126 +1361,126 @@
     // MOUSE INPUT
     // ==========================================
 
-    function pointer(e) {
-        const r = canvas.getBoundingClientRect();
+    canvas.addEventListener('click', event => {
+        if (gameState !== 'playing') return;
 
-        const x = (e.clientX - r.left) * W / r.width;
-        const y = (e.clientY - r.top) * H / r.height;
+        const rect = canvas.getBoundingClientRect();
 
-        let best = -1;
-        let dist = 1e9;
+        const scaleX = W / rect.width;
+        const scaleY = H / rect.height;
+
+        const mouseX = (event.clientX - rect.left) * scaleX;
+        const mouseY = (event.clientY - rect.top) * scaleY;
 
         nodes.forEach((n, i) => {
-            const d = Math.hypot(x - n.x, y - n.y);
+            const dx = mouseX - n.x;
+            const dy = mouseY - n.y;
 
-            if (d < 85 && d < dist) {
-                dist = d;
-                best = i;
+            if (Math.sqrt(dx * dx + dy * dy) < 42) {
+                chooseNode(i);
             }
         });
-
-        if (best >= 0) {
-            chooseNode(best);
-        }
-    }
-
-    canvas.addEventListener('click', pointer);
+    });
 
     // ==========================================
     // KEYBOARD CONTROLS
     // ==========================================
 
-    window.addEventListener('keydown', e => {
-        const k = e.key.toLowerCase();
-
-        if (k === 'enter') {
-            e.preventDefault();
-
-            if (gameState === 'intro') {
-                resetStage(0);
-                return;
-            }
-
-            if (gameState === 'won' && level === 0) {
-                resetStage(1);
-                return;
-            }
-
-            if (gameState === 'won' && level === 1) {
-                resetStage(0);
-                return;
-            }
-
-            if (gameState === 'lost') {
-                resetStage(level);
-                return;
-            }
-        }
-
-        if ([' ', 'arrowup', 'arrowdown'].includes(k)) {
-            e.preventDefault();
-        }
-
+    window.addEventListener('keydown', event => {
         if (gameState !== 'playing') return;
 
-        if (k >= '1' && k <= '3') {
-            chooseNode(Number(k) - 1);
+        switch (event.key) {
+            case 'ArrowLeft':
+                event.preventDefault();
+                chooseNode(
+                    (selected - 1 + nodes.length) % nodes.length
+                );
+                break;
+
+            case 'ArrowRight':
+                event.preventDefault();
+                chooseNode(
+                    (selected + 1) % nodes.length
+                );
+                break;
+
+            case 'ArrowUp':
+                event.preventDefault();
+                changeFlow(1);
+                break;
+
+            case 'ArrowDown':
+                event.preventDefault();
+                changeFlow(-1);
+                break;
+
+            case ' ':
+                event.preventDefault();
+                changePigment(1);
+                break;
+
+            case 'Enter':
+                event.preventDefault();
+                openGate();
+                break;
+
+            case 'Escape':
+                event.preventDefault();
+                if (gameState === 'playing') {
+                    gameState = 'paused';
+                }
+                break;
         }
-
-        if (k === 'w' || k === 'arrowup') {
-            changeFlow(0.25);
-        }
-
-        if (k === 's' || k === 'arrowdown') {
-            changeFlow(-0.25);
-        }
-
-        if (k === 'q') changePigment(-1);
-        if (k === 'e') changePigment(1);
-
-        if (k === ' ') openGate();
-
-        if (k === 'r') resetStage(level);
     });
 
     // ==========================================
     // BUTTON EVENTS
     // ==========================================
 
-    $('flowUp').onclick = () => changeFlow(0.25);
-    $('flowDown').onclick = () => changeFlow(-0.25);
+    const leftButton = $('left');
+    const rightButton = $('right');
+    const flowButton = $('flow');
+    const pigmentButton = $('pigment');
+    const gateButton = $('gate');
 
-    $('pigmentPrev').onclick = () => changePigment(-1);
-    $('pigmentNext').onclick = () => changePigment(1);
+    if (leftButton) {
+        leftButton.addEventListener('click', () => {
+            chooseNode(
+                (selected - 1 + nodes.length) % nodes.length
+            );
+        });
+    }
 
-    $('gateBtn').onclick = openGate;
+    if (rightButton) {
+        rightButton.addEventListener('click', () => {
+            chooseNode(
+                (selected + 1) % nodes.length
+            );
+        });
+    }
 
-    $('restartBtn').onclick = () => resetStage(level);
+    if (flowButton) {
+        flowButton.addEventListener('click', () => {
+            changeFlow(1);
+        });
+    }
 
-    $('startBtn').addEventListener('click', () => {
-        resetStage(0);
-    });
+    if (pigmentButton) {
+        pigmentButton.addEventListener('click', () => {
+            changePigment(1);
+        });
+    }
 
-    $('endBtn').onclick = () => {
-        if (gameState === 'won' && level === 0) {
-            resetStage(1);
-        } else if (gameState === 'won' && level === 1) {
-            resetStage(0);
-        } else {
-            resetStage(level);
-        }
-    };
-
-    $('soundBtn').onclick = () => {
-        sound = !sound;
-
-        $('soundBtn').textContent =
-            'SOUND: ' + (sound ? 'ON' : 'OFF');
-    };
+    if (gateButton) {
+        gateButton.addEventListener('click', openGate);
+    }
 
     // ==========================================
-    // START GAME LOOP
+    // START GAME
     // ==========================================
+
+    resetStage();
+    updateHud();
 
     requestAnimationFrame(tick);
 
