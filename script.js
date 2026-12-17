@@ -1,184 +1,1372 @@
-(()=>{
-'use strict';
-const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-const $=id=>document.getElementById(id);
-const W=960,H=600, pigments=[
- {name:'AMBER',color:'#e7ad55',glow:'#ffd18b'},
- {name:'JADE',color:'#67c58a',glow:'#a5f2b8'},
- {name:'CYAN',color:'#62c7ce',glow:'#a5f4f0'},
- {name:'VIOLET',color:'#a78be0',glow:'#d5baff'}
-];
-const stages=[
- {name:'LEVEL 01 · GUIDED FLOW',desc:'A calm section of the vine network. Learn to tune one vessel and release the gate at the matching level.',targets:[{node:0,pig:0,level:65}],nodes:[{name:'Vine A',x:250,y:275,level:40,flow:1.2,pig:0}],sentry:false,eyes:false},
- {name:'LEVEL 02 · SENTINEL NETWORK',desc:'Three linked vessels. Sentries patrol the walkway and camouflage eyes sweep between stations. Keep adjustments measured, and move when an eye fixes on your node.',targets:[{node:0,pig:1,level:58},{node:1,pig:2,level:76},{node:2,pig:3,level:44}],nodes:[{name:'Vine A',x:185,y:270,level:34,flow:1.4,pig:1},{name:'Vine B',x:480,y:245,level:48,flow:1.1,pig:2},{name:'Vine C',x:775,y:275,level:62,flow:1.3,pig:3}],sentry:true,eyes:true}
-];
-let level=0,nodes=[],targetIndex=0,selected=0,noise=0,gameState='intro',last=0,time=0,sentryX=480,eyeTimer=0,eyeNode=-1,eyeAlert=0,eyeCooldown=2.5,score=0,sound=false,particles=[];
-function resetStage(idx){
- level=idx;const st=stages[level];nodes=st.nodes.map(n=>({...n,phase:Math.random()*6}));targetIndex=0;selected=0;noise=0;time=0;sentryX=480;eyeTimer=0;eyeNode=-1;eyeAlert=0;eyeCooldown=3.5;score=0;gameState='playing';
- $('intro').style.display='none';
- $('end').style.display='none';
- $('levelTag').textContent=st.name;$('instruction').textContent=st.desc;
- $('fieldNotes').textContent=level===0?'Keep the flow gentle. The level indicator changes continuously; the target band is shown beside the gate.':'Noise builds when you change settings. Let it settle before the sentry hears you. When a predator eye locks onto your station, switch nodes before its gaze completes.';
- $('end').style.display='none';updateHud();draw();
-}
-function currentTarget(){return stages[level].targets[targetIndex]||null}
-function addNoise(amount){noise=Math.min(100,noise+amount);if(sound&&amount>0){try{const ac=new (window.AudioContext||window.webkitAudioContext)(),o=ac.createOscillator(),g=ac.createGain();o.connect(g);g.connect(ac.destination);o.frequency.value=160+amount*18;g.gain.value=.025;o.start();o.stop(ac.currentTime+.055);o.onended=()=>ac.close()}catch(e){}}}
-function changeFlow(delta){if(gameState!=='playing')return;const n=nodes[selected];n.flow=Math.max(-2.8,Math.min(3.5,n.flow+delta));addNoise(7);updateHud()}
-function changePigment(delta){if(gameState!=='playing')return;nodes[selected].pig=(nodes[selected].pig+delta+4)%4;addNoise(9);updateHud()}
-function chooseNode(i){if(gameState!=='playing'||!nodes[i])return;selected=i;updateHud()}
-function openGate(){
- if(gameState!=='playing')return;
- const n=nodes[selected],t=currentTarget();
- if(!t){return}
- if(t.node!==selected){addNoise(5);$('fieldNotes').textContent='Wrong station. Follow the glowing vine connection to the required node.';return}
- const pigmentOK=n.pig===t.pig,levelOK=Math.abs(n.level-t.level)<=5;
- if(pigmentOK&&levelOK){
-  score+=1000;particles.push({x:480,y:170,life:1.3,text:'GATE ALIGNED'});targetIndex++;
-  if(targetIndex>=stages[level].targets.length){finish(true);return}
-  $('fieldNotes').textContent='Gate released. Follow the next chromatic vine to its vessel.';
-  addNoise(3);
- }else{
-  addNoise(18);
-  $('fieldNotes').textContent=!pigmentOK?'Pigment mismatch. Shift the vessel to the gate colour.':'Level mismatch. Adjust flow until the liquid sits inside the target band.';
- }
- updateHud();draw();
-}
-function finish(win){
- gameState=win?'won':'lost';$('end').style.display='flex';
- if(win){$('endEyebrow').textContent='Simulation cleared';$('endTitle').textContent=level===0?'Starter route mastered':'Network synchronized';$('endText').textContent=level===0?'You matched the pigment and vessel level. The deeper chromatic jungle is now open.':'All three clepsydra nodes released their gates. You crossed the sentry route without being caught.';$('endBtn').textContent=level===0?'ENTER LEVEL 02':'PLAY AGAIN';}
- else{$('endEyebrow').textContent='Signal detected';$('endTitle').textContent='The sentry has awakened';$('endText').textContent='Your adjustment noise crossed the sentry threshold. Restart and make smaller, more deliberate changes.';$('endBtn').textContent='RETRY LEVEL';}
-}
-function updateHud(){
- const n=nodes[selected],t=currentTarget();
- $('nodeStat').textContent=n?n.name:'—';$('levelStat').textContent=n?Math.round(n.level)+'%':'—';
- $('targetStat').textContent=t?pigments[t.pig].name+' · '+t.level+'%':'COMPLETE';
- $('noiseStat').textContent=Math.round(noise)+'%';
- $('noiseStat').style.color=noise>65?'#ee8b72':'#e9f0e8';
- $('gateBtn').disabled=gameState!=='playing';
-}
-function drawBackground(){
- const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#10281d');g.addColorStop(.52,'#0a1b15');g.addColorStop(1,'#08120f');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
- // Layered jungle foliage silhouettes.
- for(let layer=0;layer<3;layer++){ctx.globalAlpha=.22+layer*.12;for(let i=0;i<18;i++){let x=(i*79+layer*31)%W,y=35+(i*47+layer*53)%430,r=35+((i*17)%42);ctx.fillStyle=['#1b4931','#245238','#326344'][layer];ctx.beginPath();ctx.ellipse(x,y,r*.72,r,Math.sin(i)*.4,0,Math.PI*2);ctx.fill()}}ctx.globalAlpha=1;
- // Hanging vines and luminous leaves.
- for(let i=0;i<15;i++){let x=i*71+12;ctx.strokeStyle='rgba(93,157,93,.45)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,0);ctx.bezierCurveTo(x-30,110,x+35,150,x+Math.sin(i)*40,260);ctx.stroke();ctx.fillStyle='rgba(112,178,104,.5)';ctx.beginPath();ctx.ellipse(x+Math.sin(i)*24,130+(i%4)*25,8,19,.7,0,Math.PI*2);ctx.fill()}
- // Central walkway.
- ctx.fillStyle='#26352d';ctx.beginPath();ctx.moveTo(0,390);ctx.lineTo(960,390);ctx.lineTo(960,520);ctx.lineTo(0,520);ctx.closePath();ctx.fill();
- ctx.strokeStyle='rgba(180,194,160,.16)';ctx.lineWidth=2;for(let i=0;i<12;i++){ctx.beginPath();ctx.moveTo(i*90,390);ctx.lineTo(i*90-20,520);ctx.stroke()}
- ctx.fillStyle='#35483a';ctx.fillRect(0,385,960,8);
- // Distant mist.
- const mist=ctx.createLinearGradient(0,270,0,430);mist.addColorStop(0,'rgba(125,175,127,0)');mist.addColorStop(1,'rgba(125,175,127,.12)');ctx.fillStyle=mist;ctx.fillRect(0,250,960,190);
-}
-function drawNode(n,i){
- const target=currentTarget(),isTarget=target&&target.node===i,sel=i===selected;
- // Vine network cable.
- ctx.strokeStyle=sel?'#b9d48a':'#567b56';ctx.lineWidth=sel?5:3;ctx.beginPath();ctx.moveTo(n.x,385);ctx.bezierCurveTo(n.x-25,340,n.x+28,330,n.x,300);ctx.stroke();
- // Vessel housing.
- ctx.save();ctx.translate(n.x,n.y);
- ctx.fillStyle='#101b17';ctx.strokeStyle=sel?'#d5c28d':'#789078';ctx.lineWidth=sel?3:2;
- ctx.beginPath();ctx.roundRect(-48,-62,96,128,17);ctx.fill();ctx.stroke();
- // Glass vessel.
- ctx.fillStyle='rgba(180,210,183,.08)';ctx.strokeStyle='rgba(199,220,190,.42)';ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(-29,-43,58,88,9);ctx.fill();ctx.stroke();
- const p=pigments[n.pig],top=34-(n.level/100)*72;
- ctx.save();ctx.beginPath();ctx.roundRect(-27,-41,54,84,7);ctx.clip();
- const liquid=ctx.createLinearGradient(0,top,0,44);liquid.addColorStop(0,p.glow);liquid.addColorStop(1,p.color);ctx.fillStyle=liquid;ctx.fillRect(-27,top,54,50);
- ctx.globalAlpha=.35;ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(-26,top+2);ctx.quadraticCurveTo(0,top-3,26,top+2);ctx.stroke();ctx.restore();
- // Target band on the vessel.
- if(isTarget){let ty=34-(target.level/100)*72;ctx.strokeStyle='#fff0b5';ctx.setLineDash([3,3]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-36,ty);ctx.lineTo(36,ty);ctx.stroke();ctx.setLineDash([])}
- // Pigment bead.
- ctx.fillStyle=p.color;ctx.shadowColor=p.glow;ctx.shadowBlur=12;ctx.beginPath();ctx.arc(0,-52,7,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
- ctx.fillStyle='#dce8d8';ctx.font='600 11px Inter,Arial';ctx.textAlign='center';ctx.fillText(n.name.toUpperCase(),0,84);
- ctx.fillStyle='#a9bba9';ctx.font='10px Inter,Arial';ctx.fillText(Math.round(n.level)+'%',0,98);
- if(sel){ctx.strokeStyle='#e4d4a5';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,61,0,Math.PI*2);ctx.stroke()}
- ctx.restore();
-}
-function drawGate(){
- const t=currentTarget(),open=targetIndex>0;
- ctx.save();ctx.translate(480,145);
- ctx.strokeStyle='#6e8d69';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(-105,48);ctx.lineTo(-105,-35);ctx.quadraticCurveTo(0,-110,105,-35);ctx.lineTo(105,48);ctx.stroke();
- ctx.strokeStyle='#b4c69a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-92,40);ctx.lineTo(-92,-30);ctx.quadraticCurveTo(0,-94,92,-30);ctx.lineTo(92,40);ctx.stroke();
- ctx.fillStyle='#101c15';ctx.fillRect(-70,-6,140,55);
- if(t){ctx.fillStyle=pigments[t.pig].color;ctx.shadowColor=pigments[t.pig].glow;ctx.shadowBlur=16;ctx.fillRect(-54,12,108,8);ctx.shadowBlur=0;ctx.fillStyle='#e8e2c8';ctx.font='600 11px Inter,Arial';ctx.textAlign='center';ctx.fillText('GATE '+(targetIndex+1)+' / '+stages[level].targets.length,0,39);ctx.fillStyle='#aebca8';ctx.font='9px Inter,Arial';ctx.fillText(pigments[t.pig].name+'  ·  '+t.level+'%',0,58)}
- else{ctx.fillStyle='#a7d39c';ctx.textAlign='center';ctx.font='600 12px Inter,Arial';ctx.fillText('NETWORK ALIGNED',0,35)}
- ctx.restore();
-}
-function drawSentry(){
- const st=stages[level];if(!st.sentry)return;
- ctx.save();ctx.translate(sentryX,366);
- ctx.fillStyle='#101613';ctx.beginPath();ctx.ellipse(0,0,25,32,0,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#34483a';ctx.beginPath();ctx.arc(0,-23,17,0,Math.PI*2);ctx.fill();
- ctx.fillStyle='#d7c18b';ctx.beginPath();ctx.arc(-6,-25,2.5,0,Math.PI*2);ctx.arc(6,-25,2.5,0,Math.PI*2);ctx.fill();
- ctx.strokeStyle='#647b5d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-13,8);ctx.lineTo(-23,31);ctx.moveTo(13,8);ctx.lineTo(23,31);ctx.stroke();
- ctx.fillStyle=noise>55?'rgba(220,105,78,.18)':'rgba(172,194,141,.09)';ctx.beginPath();ctx.arc(0,-12,54,0,Math.PI*2);ctx.fill();
- ctx.restore();
-}
-function drawEyes(){
- if(!stages[level].eyes)return;
- for(let i=0;i<3;i++){const x=170+i*310,y=92+Math.sin(time*1.7+i*2)*14;const active=eyeNode===i;
-  ctx.save();ctx.translate(x,y);ctx.globalAlpha=active?.95:.42;
-  ctx.fillStyle=active?'#d5b87c':'#8da77b';ctx.shadowColor=active?'#f3d08b':'#6b9b69';ctx.shadowBlur=active?22:8;
-  ctx.beginPath();ctx.ellipse(0,0,24,11,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#172019';ctx.beginPath();ctx.arc(0,0,7,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f2e7c4';ctx.beginPath();ctx.arc(2,-2,2.5,0,Math.PI*2);ctx.fill();
-  ctx.restore();
- }
- if(eyeNode>=0){ctx.fillStyle='rgba(231,179,104,.10)';ctx.fillRect(0,0,W,H);ctx.fillStyle='#f3d7a4';ctx.font='600 12px Inter,Arial';ctx.textAlign='center';ctx.fillText('PREDATOR GAZE — REPOSITION!',480,555)}
-}
-function draw(){
- drawBackground();drawGate();drawEyes();
- nodes.forEach(drawNode);drawSentry();
- // Floating flow arrows / node selection cues.
- nodes.forEach((n,i)=>{ctx.fillStyle=pigments[n.pig].color;ctx.globalAlpha=.65;ctx.font='18px Georgia';ctx.textAlign='center';ctx.fillText(n.flow>=0?'↑':'↓',n.x,n.y-83);ctx.globalAlpha=1});
- // HUD strip within the world.
- ctx.fillStyle='rgba(5,13,10,.65)';ctx.fillRect(18,18,220,34);ctx.fillStyle='#dce6d5';ctx.font='10px Inter,Arial';ctx.textAlign='left';ctx.fillText('CHROMATIC VINE NETWORK',30,39);
- ctx.fillStyle='rgba(5,13,10,.65)';ctx.fillRect(720,18,220,34);ctx.fillStyle='#c9d7c6';ctx.textAlign='right';ctx.fillText('GATES '+targetIndex+'/'+stages[level].targets.length,925,39);
- // Noise meter.
- ctx.fillStyle='#14221a';ctx.fillRect(24,565,180,10);ctx.fillStyle=noise>65?'#dc765e':'#c2b17c';ctx.fillRect(24,565,180*noise/100,10);ctx.strokeStyle='#71856d';ctx.strokeRect(24,565,180,10);ctx.fillStyle='#aebca8';ctx.textAlign='left';ctx.font='9px Inter,Arial';ctx.fillText('NOISE',24,557);
-}
-function tick(ts){
- if(!last)last=ts;const dt=Math.min(.04,(ts-last)/1000);last=ts;
- if(gameState==='playing'){
-  time+=dt;noise=Math.max(0,noise-dt*8);
-  nodes.forEach((n,i)=>{n.level=Math.max(0,Math.min(100,n.level+n.flow*dt*5));});
-  if(stages[level].sentry){sentryX=480+Math.sin(time*.8)*260;if(noise>90)finish(false)}
-  if(stages[level].eyes){
-   eyeCooldown-=dt;
-   if(eyeCooldown<=0&&eyeNode<0){eyeNode=Math.floor(Math.random()*nodes.length);eyeAlert=1.7;eyeCooldown=5+Math.random()*2}
-   if(eyeNode>=0){eyeAlert-=dt;if(selected===eyeNode){/* staying in the gaze raises risk */}else{eyeAlert-=dt*.9}
-    if(eyeAlert<=0){if(selected===eyeNode)finish(false);else{eyeNode=-1;eyeCooldown=3.5}}
-   }
-  }
-  updateHud();
- }
- draw();requestAnimationFrame(tick);
-}
-function pointer(e){
- const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)*W/r.width,y=(e.clientY-r.top)*H/r.height;
- let best=-1,dist=1e9;nodes.forEach((n,i)=>{const d=Math.hypot(x-n.x,y-n.y);if(d<85&&d<dist){dist=d;best=i}});
- if(best>=0)chooseNode(best);
-}
-canvas.addEventListener('click',pointer);
-window.addEventListener('keydown',e=>{
- const k=e.key.toLowerCase();
- if(k==='enter'){
-  e.preventDefault();
-  if(gameState==='intro'){resetStage(0);return}
-  if(gameState==='won' && level===0){resetStage(1);return}
-  if(gameState==='won' && level===1){resetStage(0);return}
-  if(gameState==='lost'){resetStage(level);return}
- }
- if([' ','arrowup','arrowdown'].includes(k))e.preventDefault();
- if(gameState!=='playing')return;
- if(k>='1'&&k<='3')chooseNode(Number(k)-1);
- if(k==='w'||k==='arrowup')changeFlow(.25);
- if(k==='s'||k==='arrowdown')changeFlow(-.25);
- if(k==='q')changePigment(-1);if(k==='e')changePigment(1);
- if(k===' ')openGate();
- if(k==='r')resetStage(level);
-});
-$('flowUp').onclick=()=>changeFlow(.25);$('flowDown').onclick=()=>changeFlow(-.25);
-$('pigmentPrev').onclick=()=>changePigment(-1);$('pigmentNext').onclick=()=>changePigment(1);
-$('gateBtn').onclick=openGate;$('restartBtn').onclick=()=>resetStage(level);
-$('startBtn').addEventListener('click',()=>resetStage(0));
-$('endBtn').onclick=()=>{if(gameState==='won'&&level===0)resetStage(1);else if(gameState==='won'&&level===1)resetStage(0);else resetStage(level)};
-$('soundBtn').onclick=()=>{sound=!sound;$('soundBtn').textContent='SOUND: '+(sound?'ON':'OFF')};
-requestAnimationFrame(tick);
+(() => {
+    'use strict';
+
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const $ = id => document.getElementById(id);
+
+    const W = 960;
+    const H = 600;
+
+    const pigments = [
+        { name: 'AMBER', color: '#e7ad55', glow: '#ffd18b' },
+        { name: 'JADE', color: '#67c58a', glow: '#a5f2b8' },
+        { name: 'CYAN', color: '#62c7ce', glow: '#a5f4f0' },
+        { name: 'VIOLET', color: '#a78be0', glow: '#d5baff' }
+    ];
+
+    const stages = [
+        {
+            name: 'LEVEL 01 · GUIDED FLOW',
+            desc: 'A calm section of the vine network. Learn to tune one vessel and release the gate at the matching level.',
+            targets: [
+                { node: 0, pig: 0, level: 65 }
+            ],
+            nodes: [
+                { name: 'Vine A', x: 250, y: 275, level: 40, flow: 1.2, pig: 0 }
+            ],
+            sentry: false,
+            eyes: false
+        },
+        {
+            name: 'LEVEL 02 · SENTINEL NETWORK',
+            desc: 'Three linked vessels. Sentries patrol the walkway and camouflage eyes sweep between stations. Keep adjustments measured, and move when an eye fixes on your node.',
+            targets: [
+                { node: 0, pig: 1, level: 58 },
+                { node: 1, pig: 2, level: 76 },
+                { node: 2, pig: 3, level: 44 }
+            ],
+            nodes: [
+                { name: 'Vine A', x: 185, y: 270, level: 34, flow: 1.4, pig: 1 },
+                { name: 'Vine B', x: 480, y: 245, level: 48, flow: 1.1, pig: 2 },
+                { name: 'Vine C', x: 775, y: 275, level: 62, flow: 1.3, pig: 3 }
+            ],
+            sentry: true,
+            eyes: true
+        }
+    ];
+
+    let level = 0;
+    let nodes = [];
+    let targetIndex = 0;
+    let selected = 0;
+    let noise = 0;
+    let gameState = 'intro';
+    let last = 0;
+    let time = 0;
+    let sentryX = 480;
+    let eyeTimer = 0;
+    let eyeNode = -1;
+    let eyeAlert = 0;
+    let eyeCooldown = 2.5;
+    let score = 0;
+    let sound = false;
+    let particles = [];
+
+    // ==========================================
+    // STAGE RESET
+    // ==========================================
+
+    function resetStage(idx) {
+        level = idx;
+
+        const st = stages[level];
+
+        nodes = st.nodes.map(n => ({
+            ...n,
+            phase: Math.random() * 6
+        }));
+
+        targetIndex = 0;
+        selected = 0;
+        noise = 0;
+        time = 0;
+        sentryX = 480;
+        eyeTimer = 0;
+        eyeNode = -1;
+        eyeAlert = 0;
+        eyeCooldown = 3.5;
+        score = 0;
+        gameState = 'playing';
+
+        $('intro').style.display = 'none';
+        $('end').style.display = 'none';
+
+        $('levelTag').textContent = st.name;
+        $('instruction').textContent = st.desc;
+
+        $('fieldNotes').textContent =
+            level === 0
+                ? 'Keep the flow gentle. The level indicator changes continuously; the target band is shown beside the gate.'
+                : 'Noise builds when you change settings. Let it settle before the sentry hears you. When a predator eye locks onto your station, switch nodes before its gaze completes.';
+
+        $('end').style.display = 'none';
+
+        updateHud();
+        draw();
+    }
+
+    function currentTarget() {
+        return stages[level].targets[targetIndex] || null;
+    }
+
+    // ==========================================
+    // SOUND AND GAME CONTROLS
+    // ==========================================
+
+    function addNoise(amount) {
+        noise = Math.min(100, noise + amount);
+
+        if (sound && amount > 0) {
+            try {
+                const ac = new (
+                    window.AudioContext ||
+                    window.webkitAudioContext
+                )();
+
+                const o = ac.createOscillator();
+                const g = ac.createGain();
+
+                o.connect(g);
+                g.connect(ac.destination);
+
+                o.frequency.value = 160 + amount * 18;
+                g.gain.value = 0.025;
+
+                o.start();
+                o.stop(ac.currentTime + 0.055);
+
+                o.onended = () => ac.close();
+
+            } catch (e) {
+                // Audio is optional.
+            }
+        }
+    }
+
+    function changeFlow(delta) {
+        if (gameState !== 'playing') return;
+
+        const n = nodes[selected];
+
+        n.flow = Math.max(
+            -2.8,
+            Math.min(3.5, n.flow + delta)
+        );
+
+        addNoise(7);
+        updateHud();
+    }
+
+    function changePigment(delta) {
+        if (gameState !== 'playing') return;
+
+        nodes[selected].pig =
+            (nodes[selected].pig + delta + 4) % 4;
+
+        addNoise(9);
+        updateHud();
+    }
+
+    function chooseNode(i) {
+        if (gameState !== 'playing' || !nodes[i]) return;
+
+        selected = i;
+        updateHud();
+    }
+
+    // ==========================================
+    // GATE INTERACTION
+    // ==========================================
+
+    function openGate() {
+        if (gameState !== 'playing') return;
+
+        const n = nodes[selected];
+        const t = currentTarget();
+
+        if (!t) return;
+
+        if (t.node !== selected) {
+            addNoise(5);
+
+            $('fieldNotes').textContent =
+                'Wrong station. Follow the glowing vine connection to the required node.';
+
+            return;
+        }
+
+        const pigmentOK = n.pig === t.pig;
+        const levelOK = Math.abs(n.level - t.level) <= 5;
+
+        if (pigmentOK && levelOK) {
+            score += 1000;
+
+            particles.push({
+                x: 480,
+                y: 170,
+                life: 1.3,
+                text: 'GATE ALIGNED'
+            });
+
+            targetIndex++;
+
+            if (targetIndex >= stages[level].targets.length) {
+                finish(true);
+                return;
+            }
+
+            $('fieldNotes').textContent =
+                'Gate released. Follow the next chromatic vine to its vessel.';
+
+            addNoise(3);
+
+        } else {
+            addNoise(18);
+
+            $('fieldNotes').textContent =
+                !pigmentOK
+                    ? 'Pigment mismatch. Shift the vessel to the gate colour.'
+                    : 'Level mismatch. Adjust flow until the liquid sits inside the target band.';
+        }
+
+        updateHud();
+        draw();
+    }
+
+    // ==========================================
+    // GAME COMPLETION
+    // ==========================================
+
+    function finish(win) {
+        gameState = win ? 'won' : 'lost';
+
+        $('end').style.display = 'flex';
+
+        if (win) {
+            $('endEyebrow').textContent = 'Simulation cleared';
+
+            $('endTitle').textContent =
+                level === 0
+                    ? 'Starter route mastered'
+                    : 'Network synchronized';
+
+            $('endText').textContent =
+                level === 0
+                    ? 'You matched the pigment and vessel level. The deeper chromatic jungle is now open.'
+                    : 'All three clepsydra nodes released their gates. You crossed the sentry route without being caught.';
+
+            $('endBtn').textContent =
+                level === 0
+                    ? 'ENTER LEVEL 02'
+                    : 'PLAY AGAIN';
+
+        } else {
+            $('endEyebrow').textContent = 'Signal detected';
+            $('endTitle').textContent = 'The sentry has awakened';
+
+            $('endText').textContent =
+                'Your adjustment noise crossed the sentry threshold. Restart and make smaller, more deliberate changes.';
+
+            $('endBtn').textContent = 'RETRY LEVEL';
+        }
+    }
+
+    // ==========================================
+    // HUD
+    // ==========================================
+
+    function updateHud() {
+        const n = nodes[selected];
+        const t = currentTarget();
+
+        $('nodeStat').textContent = n ? n.name : '—';
+
+        $('levelStat').textContent =
+            n ? Math.round(n.level) + '%' : '—';
+
+        $('targetStat').textContent =
+            t
+                ? pigments[t.pig].name + ' · ' + t.level + '%'
+                : 'COMPLETE';
+
+        $('noiseStat').textContent =
+            Math.round(noise) + '%';
+
+        $('noiseStat').style.color =
+            noise > 65 ? '#ee8b72' : '#e9f0e8';
+
+        $('gateBtn').disabled =
+            gameState !== 'playing';
+    }
+
+    // ==========================================
+    // BACKGROUND
+    // ==========================================
+
+    function drawBackground() {
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+
+        g.addColorStop(0, '#10281d');
+        g.addColorStop(0.52, '#0a1b15');
+        g.addColorStop(1, '#08120f');
+
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        // Layered jungle foliage silhouettes.
+
+        for (let layer = 0; layer < 3; layer++) {
+            ctx.globalAlpha = 0.22 + layer * 0.12;
+
+            for (let i = 0; i < 18; i++) {
+                let x = (i * 79 + layer * 31) % W;
+                let y = 35 + (i * 47 + layer * 53) % 430;
+                let r = 35 + ((i * 17) % 42);
+
+                ctx.fillStyle = [
+                    '#1b4931',
+                    '#245238',
+                    '#326344'
+                ][layer];
+
+                ctx.beginPath();
+
+                ctx.ellipse(
+                    x,
+                    y,
+                    r * 0.72,
+                    r,
+                    Math.sin(i) * 0.4,
+                    0,
+                    Math.PI * 2
+                );
+
+                ctx.fill();
+            }
+        }
+
+        ctx.globalAlpha = 1;
+
+        // Hanging vines and luminous leaves.
+
+        for (let i = 0; i < 15; i++) {
+            let x = i * 71 + 12;
+
+            ctx.strokeStyle = 'rgba(93,157,93,.45)';
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            ctx.moveTo(x, 0);
+
+            ctx.bezierCurveTo(
+                x - 30, 110,
+                x + 35, 150,
+                x + Math.sin(i) * 40, 260
+            );
+
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(112,178,104,.5)';
+
+            ctx.beginPath();
+
+            ctx.ellipse(
+                x + Math.sin(i) * 24,
+                130 + (i % 4) * 25,
+                8,
+                19,
+                0.7,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+        }
+
+        // Central walkway.
+
+        ctx.fillStyle = '#26352d';
+
+        ctx.beginPath();
+        ctx.moveTo(0, 390);
+        ctx.lineTo(960, 390);
+        ctx.lineTo(960, 520);
+        ctx.lineTo(0, 520);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(180,194,160,.16)';
+        ctx.lineWidth = 2;
+
+        for (let i = 0; i < 12; i++) {
+            ctx.beginPath();
+            ctx.moveTo(i * 90, 390);
+            ctx.lineTo(i * 90 - 20, 520);
+            ctx.stroke();
+        }
+
+        ctx.fillStyle = '#35483a';
+        ctx.fillRect(0, 385, 960, 8);
+
+        // Distant mist.
+
+        const mist = ctx.createLinearGradient(0, 270, 0, 430);
+
+        mist.addColorStop(0, 'rgba(125,175,127,0)');
+        mist.addColorStop(1, 'rgba(125,175,127,.12)');
+
+        ctx.fillStyle = mist;
+        ctx.fillRect(0, 250, 960, 190);
+    }
+
+    // ==========================================
+    // VESSEL NODES
+    // ==========================================
+
+    function drawNode(n, i) {
+        const target = currentTarget();
+
+        const isTarget = target && target.node === i;
+        const sel = i === selected;
+
+        // Vine network cable.
+
+        ctx.strokeStyle = sel ? '#b9d48a' : '#567b56';
+        ctx.lineWidth = sel ? 5 : 3;
+
+        ctx.beginPath();
+        ctx.moveTo(n.x, 385);
+
+        ctx.bezierCurveTo(
+            n.x - 25, 340,
+            n.x + 28, 330,
+            n.x, 300
+        );
+
+        ctx.stroke();
+
+        // Vessel housing.
+
+        ctx.save();
+        ctx.translate(n.x, n.y);
+
+        ctx.fillStyle = '#101b17';
+        ctx.strokeStyle = sel ? '#d5c28d' : '#789078';
+        ctx.lineWidth = sel ? 3 : 2;
+
+        ctx.beginPath();
+        ctx.roundRect(-48, -62, 96, 128, 17);
+        ctx.fill();
+        ctx.stroke();
+
+        // Glass vessel.
+
+        ctx.fillStyle = 'rgba(180,210,183,.08)';
+        ctx.strokeStyle = 'rgba(199,220,190,.42)';
+        ctx.lineWidth = 1.5;
+
+        ctx.beginPath();
+        ctx.roundRect(-29, -43, 58, 88, 9);
+        ctx.fill();
+        ctx.stroke();
+
+        const p = pigments[n.pig];
+        const top = 34 - (n.level / 100) * 72;
+
+        ctx.save();
+
+        ctx.beginPath();
+        ctx.roundRect(-27, -41, 54, 84, 7);
+        ctx.clip();
+
+        const liquid = ctx.createLinearGradient(0, top, 0, 44);
+
+        liquid.addColorStop(0, p.glow);
+        liquid.addColorStop(1, p.color);
+
+        ctx.fillStyle = liquid;
+        ctx.fillRect(-27, top, 54, 50);
+
+        ctx.globalAlpha = 0.35;
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+        ctx.moveTo(-26, top + 2);
+        ctx.quadraticCurveTo(0, top - 3, 26, top + 2);
+        ctx.stroke();
+
+        ctx.restore();
+
+        // Target band.
+
+        if (isTarget) {
+            let ty = 34 - (target.level / 100) * 72;
+
+            ctx.strokeStyle = '#fff0b5';
+            ctx.setLineDash([3, 3]);
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            ctx.moveTo(-36, ty);
+            ctx.lineTo(36, ty);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+        }
+
+        // Pigment bead.
+
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.glow;
+        ctx.shadowBlur = 12;
+
+        ctx.beginPath();
+        ctx.arc(0, -52, 7, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#dce8d8';
+        ctx.font = '600 11px Inter,Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(n.name.toUpperCase(), 0, 84);
+
+        ctx.fillStyle = '#a9bba9';
+        ctx.font = '10px Inter,Arial';
+        ctx.fillText(Math.round(n.level) + '%', 0, 98);
+
+        if (sel) {
+            ctx.strokeStyle = '#e4d4a5';
+            ctx.lineWidth = 2;
+
+            ctx.beginPath();
+            ctx.arc(0, 0, 61, 0, Math.PI * 2);
+            ctx.stroke();
+        }
+
+        ctx.restore();
+    }
+
+    // ==========================================
+    // GATE
+    // ==========================================
+
+    function drawGate() {
+        const t = currentTarget();
+
+        ctx.save();
+        ctx.translate(480, 145);
+
+        ctx.strokeStyle = '#6e8d69';
+        ctx.lineWidth = 8;
+
+        ctx.beginPath();
+        ctx.moveTo(-105, 48);
+        ctx.lineTo(-105, -35);
+
+        ctx.quadraticCurveTo(0, -110, 105, -35);
+
+        ctx.lineTo(105, 48);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#b4c69a';
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+        ctx.moveTo(-92, 40);
+        ctx.lineTo(-92, -30);
+
+        ctx.quadraticCurveTo(0, -94, 92, -30);
+
+        ctx.lineTo(92, 40);
+        ctx.stroke();
+
+        ctx.fillStyle = '#101c15';
+        ctx.fillRect(-70, -6, 140, 55);
+
+        if (t) {
+            ctx.fillStyle = pigments[t.pig].color;
+            ctx.shadowColor = pigments[t.pig].glow;
+            ctx.shadowBlur = 16;
+
+            ctx.fillRect(-54, 12, 108, 8);
+
+            ctx.shadowBlur = 0;
+
+            ctx.fillStyle = '#e8e2c8';
+            ctx.font = '600 11px Inter,Arial';
+            ctx.textAlign = 'center';
+
+            ctx.fillText(
+                'GATE ' + (targetIndex + 1) + ' / ' + stages[level].targets.length,
+                0,
+                39
+            );
+
+            ctx.fillStyle = '#aebca8';
+            ctx.font = '9px Inter,Arial';
+
+            ctx.fillText(
+                pigments[t.pig].name + ' · ' + t.level + '%',
+                0,
+                58
+            );
+
+        } else {
+            ctx.fillStyle = '#a7d39c';
+            ctx.textAlign = 'center';
+            ctx.font = '600 12px Inter,Arial';
+            ctx.fillText('NETWORK ALIGNED', 0, 35);
+        }
+
+        ctx.restore();
+    }
+
+    // ==========================================
+    // GHOST RIDER-INSPIRED CHAMELEON SKULL
+    // ==========================================
+
+    function drawFlames() {
+        const flicker = Math.sin(time * 13) * 3;
+        const flicker2 = Math.cos(time * 9) * 2;
+
+        // Outer flames.
+
+        ctx.save();
+
+        ctx.shadowColor = '#ff4a13';
+        ctx.shadowBlur = 22;
+
+        const outerFlame = ctx.createLinearGradient(
+            0, -70,
+            0, -5
+        );
+
+        outerFlame.addColorStop(0, '#ffef9b');
+        outerFlame.addColorStop(0.3, '#ff9b21');
+        outerFlame.addColorStop(0.7, '#f0440d');
+        outerFlame.addColorStop(1, '#9b1808');
+
+        ctx.fillStyle = outerFlame;
+
+        // Left flame.
+
+        ctx.beginPath();
+
+        ctx.moveTo(-17, -10);
+
+        ctx.bezierCurveTo(
+            -38, -25,
+            -37, -50 - flicker,
+            -25, -70 - flicker
+        );
+
+        ctx.bezierCurveTo(
+            -25, -53,
+            -12, -56,
+            -13, -83 - flicker2
+        );
+
+        ctx.bezierCurveTo(
+            2, -66,
+            5, -48,
+            -4, -27
+        );
+
+        ctx.closePath();
+        ctx.fill();
+
+        // Right flame.
+
+        ctx.beginPath();
+
+        ctx.moveTo(14, -10);
+
+        ctx.bezierCurveTo(
+            34, -27,
+            37, -49,
+            25, -73 - flicker2
+        );
+
+        ctx.bezierCurveTo(
+            22, -53,
+            9, -57,
+            13, -86 - flicker
+        );
+
+        ctx.bezierCurveTo(
+            -3, -64,
+            -6, -45,
+            4, -25
+        );
+
+        ctx.closePath();
+        ctx.fill();
+
+        // Central flame.
+
+        ctx.beginPath();
+
+        ctx.moveTo(-9, -35);
+
+        ctx.bezierCurveTo(
+            -15, -54,
+            -5, -66 - flicker,
+            0, -84 - flicker2
+        );
+
+        ctx.bezierCurveTo(
+            8, -63,
+            16, -54,
+            9, -32
+        );
+
+        ctx.closePath();
+        ctx.fill();
+
+        // Smaller inner flames.
+
+        ctx.shadowColor = '#fff3a0';
+        ctx.shadowBlur = 15;
+
+        ctx.fillStyle = '#ffd65b';
+
+        ctx.beginPath();
+        ctx.moveTo(-13, -24);
+        ctx.quadraticCurveTo(-25, -44, -13, -60 - flicker);
+        ctx.quadraticCurveTo(-8, -42, -5, -25);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(12, -24);
+        ctx.quadraticCurveTo(25, -44, 13, -61 - flicker2);
+        ctx.quadraticCurveTo(8, -42, 5, -25);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(-4, -37);
+        ctx.quadraticCurveTo(-7, -58, 1, -72 - flicker);
+        ctx.quadraticCurveTo(8, -51, 4, -35);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    function drawChameleonSkull() {
+        const jawMove = Math.sin(time * 4) * 1.2;
+
+        ctx.save();
+
+        // Flame glow behind the skull.
+
+        ctx.shadowColor = '#ff4b12';
+        ctx.shadowBlur = 25;
+
+        ctx.fillStyle = 'rgba(255,95,15,.18)';
+
+        ctx.beginPath();
+        ctx.ellipse(0, -29, 25, 28, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+
+        // Skull cranium.
+
+        const skullGradient = ctx.createLinearGradient(
+            -15, -55,
+            15, -4
+        );
+
+        skullGradient.addColorStop(0, '#fff0c5');
+        skullGradient.addColorStop(0.45, '#e0d3b3');
+        skullGradient.addColorStop(1, '#968b77');
+
+        ctx.fillStyle = skullGradient;
+        ctx.strokeStyle = '#65594b';
+        ctx.lineWidth = 1.5;
+
+        ctx.beginPath();
+
+        ctx.moveTo(-18, -37);
+
+        ctx.quadraticCurveTo(-23, -59, -5, -60);
+        ctx.quadraticCurveTo(18, -65, 21, -42);
+
+        ctx.lineTo(19, -24);
+        ctx.quadraticCurveTo(17, -12, 7, -10);
+
+        ctx.lineTo(-7, -10);
+        ctx.quadraticCurveTo(-19, -17, -18, -37);
+
+        ctx.closePath();
+
+        ctx.fill();
+        ctx.stroke();
+
+        // Extended chameleon snout.
+
+        ctx.fillStyle = '#d5c6a4';
+
+        ctx.beginPath();
+
+        ctx.moveTo(-15, -34);
+
+        ctx.quadraticCurveTo(-25, -31, -34, -24);
+        ctx.quadraticCurveTo(-38, -19, -31, -15);
+
+        ctx.lineTo(-12, -15);
+        ctx.quadraticCurveTo(0, -18, 13, -23);
+
+        ctx.lineTo(15, -36);
+        ctx.closePath();
+
+        ctx.fill();
+        ctx.stroke();
+
+        // Dark eye sockets.
+
+        ctx.fillStyle = '#21140e';
+
+        ctx.beginPath();
+        ctx.ellipse(-10, -39, 7, 8, -0.2, 0, Math.PI * 2);
+        ctx.ellipse(10, -39, 7, 8, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Glowing orange eyes.
+
+        ctx.shadowColor = '#ff4b00';
+        ctx.shadowBlur = 16;
+
+        ctx.fillStyle = '#ff5b12';
+
+        ctx.beginPath();
+        ctx.ellipse(-10, -39, 4.2, 3, 0, 0, Math.PI * 2);
+        ctx.ellipse(10, -39, 4.2, 3, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff2a0';
+
+        ctx.beginPath();
+        ctx.arc(-10, -39, 1.5, 0, Math.PI * 2);
+        ctx.arc(10, -39, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+
+        // Nose cavity.
+
+        ctx.fillStyle = '#38271e';
+
+        ctx.beginPath();
+        ctx.moveTo(-3, -29);
+        ctx.lineTo(0, -35);
+        ctx.lineTo(4, -28);
+        ctx.lineTo(1, -24);
+        ctx.closePath();
+        ctx.fill();
+
+        // Nostril details.
+
+        ctx.fillStyle = '#302018';
+
+        ctx.beginPath();
+        ctx.ellipse(-25, -22, 2, 1.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(-18, -21, 2, 1.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Skeletal jaw.
+
+        ctx.fillStyle = '#b7a98e';
+        ctx.strokeStyle = '#665746';
+        ctx.lineWidth = 1.2;
+
+        ctx.beginPath();
+
+        ctx.moveTo(-28, -15);
+
+        ctx.quadraticCurveTo(-18, -8, -5, -11);
+        ctx.quadraticCurveTo(10, -7, 25, -15);
+
+        ctx.lineTo(22, -5 + jawMove);
+        ctx.quadraticCurveTo(0, 2 + jawMove, -24, -5 + jawMove);
+
+        ctx.closePath();
+
+        ctx.fill();
+        ctx.stroke();
+
+        // Mouth cavity.
+
+        ctx.fillStyle = '#28130e';
+
+        ctx.beginPath();
+        ctx.moveTo(-24, -15);
+        ctx.quadraticCurveTo(0, -8, 24, -15);
+        ctx.lineTo(21, -8 + jawMove);
+        ctx.quadraticCurveTo(0, -3 + jawMove, -22, -8 + jawMove);
+        ctx.closePath();
+        ctx.fill();
+
+        // Upper teeth.
+
+        ctx.fillStyle = '#fff0d0';
+
+        for (let i = 0; i < 7; i++) {
+            const x = -20 + i * 6;
+
+            ctx.beginPath();
+            ctx.moveTo(x, -14);
+            ctx.lineTo(x + 3, -14);
+            ctx.lineTo(x + 1.5, -8);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Lower teeth.
+
+        for (let i = 0; i < 6; i++) {
+            const x = -17 + i * 6;
+
+            ctx.beginPath();
+            ctx.moveTo(x, -7 + jawMove);
+            ctx.lineTo(x + 3, -7 + jawMove);
+            ctx.lineTo(x + 1.5, -12 + jawMove);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Skull forehead details.
+
+        ctx.strokeStyle = 'rgba(85,57,37,.7)';
+        ctx.lineWidth = 1;
+
+        ctx.beginPath();
+        ctx.moveTo(-5, -53);
+        ctx.lineTo(-2, -47);
+        ctx.lineTo(-5, -43);
+
+        ctx.moveTo(5, -53);
+        ctx.lineTo(2, -47);
+        ctx.lineTo(5, -43);
+
+        ctx.stroke();
+
+        ctx.restore();
+    }
+
+    // ==========================================
+    // SENTRY CHARACTER
+    // ==========================================
+
+    function drawSentry() {
+        const st = stages[level];
+
+        if (!st.sentry) return;
+
+        ctx.save();
+        ctx.translate(sentryX, 366);
+
+        // Shadow.
+
+        ctx.fillStyle = 'rgba(0,0,0,.35)';
+
+        ctx.beginPath();
+        ctx.ellipse(0, 35, 30, 7, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Body.
+
+        ctx.fillStyle = '#101613';
+
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 25, 32, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Body armor.
+
+        ctx.fillStyle = '#34483a';
+
+        ctx.beginPath();
+        ctx.ellipse(0, 2, 17, 23, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Shoulder details.
+
+        ctx.strokeStyle = '#647b5d';
+        ctx.lineWidth = 4;
+
+        ctx.beginPath();
+
+        ctx.moveTo(-13, 8);
+        ctx.lineTo(-23, 31);
+
+        ctx.moveTo(13, 8);
+        ctx.lineTo(23, 31);
+
+        ctx.stroke();
+
+        // Ghost Rider-style flames.
+
+        drawFlames();
+
+        // Flaming chameleon skull.
+
+        drawChameleonSkull();
+
+        // Burning aura.
+
+        ctx.fillStyle =
+            noise > 55
+                ? 'rgba(255,90,35,.20)'
+                : 'rgba(255,150,65,.10)';
+
+        ctx.beginPath();
+        ctx.arc(0, -28, 55, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+    }
+
+    // ==========================================
+    // PREDATOR EYES
+    // ==========================================
+
+    function drawEyes() {
+        if (!stages[level].eyes) return;
+
+        for (let i = 0; i < 3; i++) {
+            const x = 170 + i * 310;
+            const y = 92 + Math.sin(time * 1.7 + i * 2) * 14;
+
+            const active = eyeNode === i;
+
+            ctx.save();
+            ctx.translate(x, y);
+
+            ctx.globalAlpha = active ? 0.95 : 0.42;
+
+            ctx.fillStyle = active ? '#d5b87c' : '#8da77b';
+            ctx.shadowColor = active ? '#f3d08b' : '#6b9b69';
+            ctx.shadowBlur = active ? 22 : 8;
+
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 24, 11, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#172019';
+
+            ctx.beginPath();
+            ctx.arc(0, 0, 7, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#f2e7c4';
+
+            ctx.beginPath();
+            ctx.arc(2, -2, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        if (eyeNode >= 0) {
+            ctx.fillStyle = 'rgba(231,179,104,.10)';
+            ctx.fillRect(0, 0, W, H);
+
+            ctx.fillStyle = '#f3d7a4';
+            ctx.font = '600 12px Inter,Arial';
+            ctx.textAlign = 'center';
+
+            ctx.fillText(
+                'PREDATOR GAZE — REPOSITION!',
+                480,
+                555
+            );
+        }
+    }
+
+    // ==========================================
+    // MAIN DRAW FUNCTION
+    // ==========================================
+
+    function draw() {
+        drawBackground();
+        drawGate();
+        drawEyes();
+
+        nodes.forEach(drawNode);
+
+        drawSentry();
+
+        // Floating flow arrows.
+
+        nodes.forEach((n, i) => {
+            ctx.fillStyle = pigments[n.pig].color;
+            ctx.globalAlpha = 0.65;
+            ctx.font = '18px Georgia';
+            ctx.textAlign = 'center';
+
+            ctx.fillText(
+                n.flow >= 0 ? '↑' : '↓',
+                n.x,
+                n.y - 83
+            );
+
+            ctx.globalAlpha = 1;
+        });
+
+        // HUD strip.
+
+        ctx.fillStyle = 'rgba(5,13,10,.65)';
+        ctx.fillRect(18, 18, 220, 34);
+
+        ctx.fillStyle = '#dce6d5';
+        ctx.font = '10px Inter,Arial';
+        ctx.textAlign = 'left';
+
+        ctx.fillText(
+            'CHROMATIC VINE NETWORK',
+            30,
+            39
+        );
+
+        ctx.fillStyle = 'rgba(5,13,10,.65)';
+        ctx.fillRect(720, 18, 220, 34);
+
+        ctx.fillStyle = '#c9d7c6';
+        ctx.textAlign = 'right';
+
+        ctx.fillText(
+            'GATES ' + targetIndex + '/' + stages[level].targets.length,
+            925,
+            39
+        );
+
+        // Noise meter.
+
+        ctx.fillStyle = '#14221a';
+        ctx.fillRect(24, 565, 180, 10);
+
+        ctx.fillStyle =
+            noise > 65 ? '#dc765e' : '#c2b17c';
+
+        ctx.fillRect(
+            24,
+            565,
+            180 * noise / 100,
+            10
+        );
+
+        ctx.strokeStyle = '#71856d';
+        ctx.strokeRect(24, 565, 180, 10);
+
+        ctx.fillStyle = '#aebca8';
+        ctx.textAlign = 'left';
+        ctx.font = '9px Inter,Arial';
+
+        ctx.fillText('NOISE', 24, 557);
+    }
+
+    // ==========================================
+    // GAME LOOP
+    // ==========================================
+
+    function tick(ts) {
+        if (!last) last = ts;
+
+        const dt = Math.min(0.04, (ts - last) / 1000);
+
+        last = ts;
+
+        if (gameState === 'playing') {
+            time += dt;
+
+            noise = Math.max(0, noise - dt * 8);
+
+            nodes.forEach((n, i) => {
+                n.level = Math.max(
+                    0,
+                    Math.min(100, n.level + n.flow * dt * 5)
+                );
+            });
+
+            if (stages[level].sentry) {
+                sentryX = 480 + Math.sin(time * 0.8) * 260;
+
+                if (noise > 90) {
+                    finish(false);
+                }
+            }
+
+            if (stages[level].eyes) {
+                eyeCooldown -= dt;
+
+                if (eyeCooldown <= 0 && eyeNode < 0) {
+                    eyeNode = Math.floor(
+                        Math.random() * nodes.length
+                    );
+
+                    eyeAlert = 1.7;
+                    eyeCooldown = 5 + Math.random() * 2;
+                }
+
+                if (eyeNode >= 0) {
+                    eyeAlert -= dt;
+
+                    if (selected === eyeNode) {
+                        // Staying in the gaze raises risk.
+                    } else {
+                        eyeAlert -= dt * 0.9;
+                    }
+
+                    if (eyeAlert <= 0) {
+                        if (selected === eyeNode) {
+                            finish(false);
+                        } else {
+                            eyeNode = -1;
+                            eyeCooldown = 3.5;
+                        }
+                    }
+                }
+            }
+
+            updateHud();
+        }
+
+        draw();
+
+        requestAnimationFrame(tick);
+    }
+
+    // ==========================================
+    // MOUSE INPUT
+    // ==========================================
+
+    function pointer(e) {
+        const r = canvas.getBoundingClientRect();
+
+        const x = (e.clientX - r.left) * W / r.width;
+        const y = (e.clientY - r.top) * H / r.height;
+
+        let best = -1;
+        let dist = 1e9;
+
+        nodes.forEach((n, i) => {
+            const d = Math.hypot(x - n.x, y - n.y);
+
+            if (d < 85 && d < dist) {
+                dist = d;
+                best = i;
+            }
+        });
+
+        if (best >= 0) {
+            chooseNode(best);
+        }
+    }
+
+    canvas.addEventListener('click', pointer);
+
+    // ==========================================
+    // KEYBOARD CONTROLS
+    // ==========================================
+
+    window.addEventListener('keydown', e => {
+        const k = e.key.toLowerCase();
+
+        if (k === 'enter') {
+            e.preventDefault();
+
+            if (gameState === 'intro') {
+                resetStage(0);
+                return;
+            }
+
+            if (gameState === 'won' && level === 0) {
+                resetStage(1);
+                return;
+            }
+
+            if (gameState === 'won' && level === 1) {
+                resetStage(0);
+                return;
+            }
+
+            if (gameState === 'lost') {
+                resetStage(level);
+                return;
+            }
+        }
+
+        if ([' ', 'arrowup', 'arrowdown'].includes(k)) {
+            e.preventDefault();
+        }
+
+        if (gameState !== 'playing') return;
+
+        if (k >= '1' && k <= '3') {
+            chooseNode(Number(k) - 1);
+        }
+
+        if (k === 'w' || k === 'arrowup') {
+            changeFlow(0.25);
+        }
+
+        if (k === 's' || k === 'arrowdown') {
+            changeFlow(-0.25);
+        }
+
+        if (k === 'q') changePigment(-1);
+        if (k === 'e') changePigment(1);
+
+        if (k === ' ') openGate();
+
+        if (k === 'r') resetStage(level);
+    });
+
+    // ==========================================
+    // BUTTON EVENTS
+    // ==========================================
+
+    $('flowUp').onclick = () => changeFlow(0.25);
+    $('flowDown').onclick = () => changeFlow(-0.25);
+
+    $('pigmentPrev').onclick = () => changePigment(-1);
+    $('pigmentNext').onclick = () => changePigment(1);
+
+    $('gateBtn').onclick = openGate;
+
+    $('restartBtn').onclick = () => resetStage(level);
+
+    $('startBtn').addEventListener('click', () => {
+        resetStage(0);
+    });
+
+    $('endBtn').onclick = () => {
+        if (gameState === 'won' && level === 0) {
+            resetStage(1);
+        } else if (gameState === 'won' && level === 1) {
+            resetStage(0);
+        } else {
+            resetStage(level);
+        }
+    };
+
+    $('soundBtn').onclick = () => {
+        sound = !sound;
+
+        $('soundBtn').textContent =
+            'SOUND: ' + (sound ? 'ON' : 'OFF');
+    };
+
+    // ==========================================
+    // START GAME LOOP
+    // ==========================================
+
+    requestAnimationFrame(tick);
+
 })();
