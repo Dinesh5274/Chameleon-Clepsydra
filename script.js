@@ -176,15 +176,89 @@
         updateHud();
     }
 
+    function spawnBurst(x, y, color, count = 14) {
+        for (let i = 0; i < count; i++) {
+            const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+            const speed = 42 + Math.random() * 90;
+            particles.push({
+                kind: 'spark',
+                x,
+                y,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 18,
+                r: 2 + Math.random() * 2.5,
+                color,
+                life: 0.65 + Math.random() * 0.35,
+                maxLife: 1.0
+            });
+        }
+    }
+
+    function spawnText(x, y, text, color = '#fff0c5') {
+        particles.push({
+            kind: 'text',
+            x,
+            y,
+            vy: -30,
+            text,
+            color,
+            life: 1.3,
+            maxLife: 1.3
+        });
+    }
+
+    function updateParticles(delta) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const pt = particles[i];
+            pt.life -= delta;
+            if (pt.life <= 0) {
+                particles.splice(i, 1);
+                continue;
+            }
+            if (pt.kind === 'spark') {
+                pt.x += pt.vx * delta;
+                pt.y += pt.vy * delta;
+                pt.vy += 90 * delta;
+            } else {
+                pt.y += (pt.vy || -26) * delta;
+            }
+        }
+    }
+
+    function drawParticles() {
+        particles.forEach(pt => {
+            const alpha = Math.max(0, Math.min(1, pt.life / (pt.maxLife || 1.3)));
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            if (pt.kind === 'spark') {
+                ctx.fillStyle = pt.color || '#ffd18b';
+                ctx.shadowColor = pt.color || '#ffd18b';
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, pt.r || 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.font = '700 13px Inter,Arial';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = pt.color || '#fff0c5';
+                ctx.shadowColor = '#08120f';
+                ctx.shadowBlur = 6;
+                ctx.fillText(pt.text || '', pt.x, pt.y);
+            }
+            ctx.restore();
+        });
+    }
+
     function changePigment(delta) {
         if (gameState !== 'playing') return;
 
-        nodes[selected].pig =
-            (nodes[selected].pig + delta + 4) % 4;
+        const n = nodes[selected];
+        n.pig = (n.pig + delta + 4) % 4;
 
         // Trigger a short animation when the pigment changes.
-        nodes[selected].pigmentPulse = 1;
-        nodes[selected].pigmentChangedAt = time;
+        n.pigmentPulse = 1;
+        n.pigmentChangedAt = time;
+        spawnBurst(n.x, n.y - 52, pigments[n.pig].glow, 8);
 
         addNoise(9);
         updateHud();
@@ -224,12 +298,9 @@
         if (pigmentOK && levelOK) {
             score += 1000;
 
-            particles.push({
-                x: 480,
-                y: 170,
-                life: 1.3,
-                text: 'GATE ALIGNED'
-            });
+            spawnText(480, 165, 'GATE ALIGNED', pigments[t.pig].glow);
+            spawnBurst(480, 155, pigments[t.pig].glow, 22);
+            spawnBurst(n.x, n.y, pigments[n.pig].color, 14);
 
             targetIndex++;
 
@@ -245,6 +316,8 @@
 
         } else {
             addNoise(18);
+            spawnText(n.x, n.y - 78, !pigmentOK ? 'WRONG PIGMENT' : 'OFF TARGET', '#ee8b72');
+            spawnBurst(n.x, n.y - 45, '#ee8b72', 10);
 
             $('fieldNotes').textContent =
                 !pigmentOK
@@ -1255,6 +1328,7 @@
         nodes.forEach(drawNode);
 
         drawSentry();
+        drawParticles();
 
         // Floating flow arrows.
 
@@ -1379,7 +1453,10 @@
                 }
             });
 
+            updateParticles(delta);
             updateHud();
+        } else {
+            updateParticles(delta);
         }
 
         draw();
