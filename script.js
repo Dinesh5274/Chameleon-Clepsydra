@@ -67,8 +67,8 @@
     // STAGE RESET
     // ==========================================
 
-    function resetStage(idx) {
-        level = idx;
+    function resetStage(idx = 0) {
+        level = Math.max(0, Math.min(stages.length - 1, idx));
 
         const st = stages[level];
 
@@ -87,6 +87,7 @@
         eyeAlert = 0;
         eyeCooldown = 3.5;
         score = 0;
+        particles = [];
         gameState = 'playing';
 
         $('intro').style.display = 'none';
@@ -100,8 +101,25 @@
                 ? 'Keep the flow gentle. The level indicator changes continuously; the target band is shown beside the gate.'
                 : 'Noise builds when you change settings. Let it settle before the sentry hears you. When a predator eye locks onto your station, switch nodes before its gaze completes.';
 
-        $('end').style.display = 'none';
+        updateHud();
+        draw();
+    }
 
+    function showIntro() {
+        level = 0;
+        const st = stages[0];
+        nodes = st.nodes.map(n => ({
+            ...n,
+            phase: Math.random() * 6
+        }));
+        targetIndex = 0;
+        selected = 0;
+        noise = 0;
+        particles = [];
+        gameState = 'intro';
+        $('intro').style.display = 'flex';
+        $('end').style.display = 'none';
+        $('levelTag').textContent = st.name;
         updateHud();
         draw();
     }
@@ -1479,8 +1497,7 @@
     // START GAME
     // ==========================================
 
-    resetStage();
-    updateHud();
+    showIntro();
 
     requestAnimationFrame(tick);
 
