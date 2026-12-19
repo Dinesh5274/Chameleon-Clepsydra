@@ -50,6 +50,7 @@
     let nodes = [];
     let targetIndex = 0;
     let selected = 0;
+    let hoveredNode = -1;
     let noise = 0;
     let gameState = 'intro';
     let last = 0;
@@ -80,6 +81,7 @@
 
         targetIndex = 0;
         selected = 0;
+        hoveredNode = -1;
         noise = 0;
         time = 0;
         sentryX = 480;
@@ -115,6 +117,7 @@
         }));
         targetIndex = 0;
         selected = 0;
+        hoveredNode = -1;
         noise = 0;
         particles = [];
         gameState = 'intro';
@@ -547,6 +550,7 @@
 
         const isTarget = target && target.node === i;
         const sel = i === selected;
+        const hovered = i === hoveredNode && gameState === 'playing';
 
         // Vine network cable.
 
@@ -603,13 +607,27 @@
         // Vessel body.
 
         ctx.fillStyle = '#101b17';
-        ctx.strokeStyle = sel ? '#d5c28d' : '#789078';
-        ctx.lineWidth = sel ? 3 : 2;
+        ctx.strokeStyle = sel ? '#d5c28d' : (hovered ? '#a9c89f' : '#789078');
+        ctx.lineWidth = sel ? 3 : (hovered ? 2.5 : 2);
 
         ctx.beginPath();
         ctx.roundRect(-48, -62, 96, 128, 17);
         ctx.fill();
         ctx.stroke();
+
+        // Active target corner pulse outline.
+
+        if (isTarget) {
+            const targetAlpha = 0.35 + Math.sin(time * 4) * 0.2;
+            ctx.save();
+            ctx.strokeStyle = pigments[target.pig].glow;
+            ctx.globalAlpha = targetAlpha;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(-53, -67, 106, 138, 21);
+            ctx.stroke();
+            ctx.restore();
+        }
 
         // Glass vessel.
 
@@ -802,10 +820,24 @@
 
         // Vessel labels.
 
+        // Keycap index badge.
+        ctx.fillStyle = sel ? 'rgba(213,194,141,0.22)' : 'rgba(18,32,26,0.9)';
+        ctx.strokeStyle = sel ? '#d5c28d' : '#4a6452';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(-38, 73, 16, 15, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = sel ? '#fff2cb' : '#9fb49f';
+        ctx.font = '700 9px Inter,Arial';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(i + 1), -30, 84);
+
         ctx.fillStyle = '#dce8d8';
         ctx.font = '600 11px Inter,Arial';
         ctx.textAlign = 'center';
-        ctx.fillText(n.name.toUpperCase(), 0, 84);
+        ctx.fillText(n.name.toUpperCase(), 6, 84);
 
         ctx.fillStyle = '#a9bba9';
         ctx.font = '10px Inter,Arial';
@@ -1696,11 +1728,17 @@
 
     canvas.addEventListener('mousemove', event => {
         if (gameState !== 'playing') {
+            hoveredNode = -1;
             canvas.style.cursor = 'default';
             return;
         }
         const pt = getCanvasPoint(event);
-        canvas.style.cursor = findNodeAt(pt.x, pt.y) >= 0 ? 'pointer' : 'crosshair';
+        hoveredNode = findNodeAt(pt.x, pt.y);
+        canvas.style.cursor = hoveredNode >= 0 ? 'pointer' : 'crosshair';
+    });
+
+    canvas.addEventListener('mouseleave', () => {
+        hoveredNode = -1;
     });
 
     // ==========================================
