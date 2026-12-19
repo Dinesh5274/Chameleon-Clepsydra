@@ -1455,42 +1455,66 @@
     // BUTTON EVENTS
     // ==========================================
 
-    const leftButton = $('left');
-    const rightButton = $('right');
-    const flowButton = $('flow');
-    const pigmentButton = $('pigment');
-    const gateButton = $('gate');
-
-    if (leftButton) {
-        leftButton.addEventListener('click', () => {
-            chooseNode(
-                (selected - 1 + nodes.length) % nodes.length
-            );
-        });
+    function handleEndAction() {
+        if (gameState === 'won') {
+            resetStage(level < stages.length - 1 ? level + 1 : 0);
+        } else {
+            resetStage(level);
+        }
     }
 
-    if (rightButton) {
-        rightButton.addEventListener('click', () => {
-            chooseNode(
-                (selected + 1) % nodes.length
-            );
-        });
+    function toggleSound() {
+        sound = !sound;
+        const soundBtn = $('soundBtn');
+        if (soundBtn) {
+            soundBtn.textContent = sound ? 'SOUND: ON' : 'SOUND: OFF';
+        }
     }
 
-    if (flowButton) {
-        flowButton.addEventListener('click', () => {
-            changeFlow(1);
-        });
+    const startButton = $('startBtn');
+    const endButton = $('endBtn');
+    const flowDownButton = $('flowDown');
+    const flowUpButton = $('flowUp');
+    const pigmentPrevButton = $('pigmentPrev');
+    const pigmentNextButton = $('pigmentNext');
+    const gateButton = $('gateBtn');
+    const restartButton = $('restartBtn');
+    const soundButton = $('soundBtn');
+
+    if (startButton) {
+        startButton.addEventListener('click', () => resetStage(0));
     }
 
-    if (pigmentButton) {
-        pigmentButton.addEventListener('click', () => {
-            changePigment(1);
-        });
+    if (endButton) {
+        endButton.addEventListener('click', handleEndAction);
+    }
+
+    if (flowDownButton) {
+        flowDownButton.addEventListener('click', () => changeFlow(-0.4));
+    }
+
+    if (flowUpButton) {
+        flowUpButton.addEventListener('click', () => changeFlow(0.4));
+    }
+
+    if (pigmentPrevButton) {
+        pigmentPrevButton.addEventListener('click', () => changePigment(-1));
+    }
+
+    if (pigmentNextButton) {
+        pigmentNextButton.addEventListener('click', () => changePigment(1));
     }
 
     if (gateButton) {
         gateButton.addEventListener('click', openGate);
+    }
+
+    if (restartButton) {
+        restartButton.addEventListener('click', () => resetStage(level));
+    }
+
+    if (soundButton) {
+        soundButton.addEventListener('click', toggleSound);
     }
 
     // ==========================================
