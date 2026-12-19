@@ -681,14 +681,25 @@
 
         ctx.restore();
 
-        // Target band.
+        // Target band (±5% acceptance zone).
+
+        const targetMatched =
+            isTarget &&
+            n.pig === target.pig &&
+            Math.abs(n.level - target.level) <= 5;
 
         if (isTarget) {
             const targetY = 34 - (target.level / 100) * 72;
+            const bandHalf = 5 * 0.72;
 
-            ctx.strokeStyle = '#fff0b5';
-            ctx.setLineDash([3, 3]);
-            ctx.lineWidth = 2;
+            ctx.fillStyle = targetMatched
+                ? 'rgba(165, 242, 184, 0.28)'
+                : 'rgba(255, 240, 181, 0.16)';
+            ctx.fillRect(-31, targetY - bandHalf, 62, bandHalf * 2);
+
+            ctx.strokeStyle = targetMatched ? '#a5f2b8' : '#fff0b5';
+            ctx.setLineDash(targetMatched ? [] : [3, 3]);
+            ctx.lineWidth = targetMatched ? 2.4 : 1.8;
 
             ctx.beginPath();
             ctx.moveTo(-36, targetY);
@@ -696,6 +707,13 @@
             ctx.stroke();
 
             ctx.setLineDash([]);
+
+            if (targetMatched) {
+                ctx.fillStyle = '#a5f2b8';
+                ctx.font = '700 9px Inter,Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('READY · SPACE', 0, -70);
+            }
         }
 
         // ======================================
