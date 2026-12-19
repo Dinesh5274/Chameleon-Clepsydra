@@ -191,7 +191,7 @@
         }
     }
 
-    function changeFlow(delta) {
+    function changeFlow(delta, noiseCost = 7) {
         if (gameState !== 'playing') return;
 
         const n = nodes[selected];
@@ -201,8 +201,24 @@
             Math.min(3.5, n.flow + delta)
         );
 
-        addNoise(7);
+        addNoise(noiseCost);
         updateHud();
+    }
+
+    function togglePause() {
+        if (gameState === 'playing') {
+            gameState = 'paused';
+            $('fieldNotes').textContent = 'Simulation paused. Press P or Escape to resume.';
+            updateHud();
+            draw();
+        } else if (gameState === 'paused') {
+            gameState = 'playing';
+            $('fieldNotes').textContent =
+                level === 0
+                    ? 'Keep the flow gentle. The level indicator changes continuously; the target band is shown beside the gate.'
+                    : 'Noise builds when you change settings. Let it settle before the sentry hears you. When a predator eye locks onto your station, switch nodes before its gaze completes.';
+            updateHud();
+        }
     }
 
     function spawnBurst(x, y, color, count = 14) {
@@ -1634,6 +1650,20 @@
         ctx.font = '9px Inter,Arial';
 
         ctx.fillText('NOISE', 24, 557);
+
+        // Paused banner.
+
+        if (gameState === 'paused') {
+            ctx.fillStyle = 'rgba(6, 16, 13, 0.58)';
+            ctx.fillRect(0, 0, W, H);
+            ctx.fillStyle = '#e8ddb9';
+            ctx.font = '500 34px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('PAUSED', W / 2, H / 2 - 8);
+            ctx.fillStyle = '#b5c2b6';
+            ctx.font = '13px Inter, Arial';
+            ctx.fillText('Press P or Escape to resume', W / 2, H / 2 + 22);
+        }
     }
         // ==========================================
     // GAME UPDATE LOOP
@@ -1648,7 +1678,9 @@
         );
 
         lastFrame = timestamp;
-        time += delta;
+        if (gameState !== 'paused') {
+            time += delta;
+        }
 
         if (gameState === 'playing') {
             // Gradually reduce noise (slower when nearing alert threshold).
@@ -1817,9 +1849,26 @@
             return;
         }
 
+        if (gameState === 'paused') {
+            if (key === 'p' || key === 'escape') {
+                event.preventDefault();
+                togglePause();
+            } else if (key === 'r') {
+                event.preventDefault();
+                resetStage(level);
+            }
+            return;
+        }
+
         if (gameState !== 'playing') return;
 
         switch (key) {
+            case 'p':
+            case 'escape':
+                event.preventDefault();
+                togglePause();
+                break;
+
             case '1':
             case '2':
             case '3':
@@ -1840,13 +1889,13 @@
             case 'w':
             case 'arrowup':
                 event.preventDefault();
-                changeFlow(0.4);
+                changeFlow(event.shiftKey ? 0.1 : 0.4, event.shiftKey ? 3 : 7);
                 break;
 
             case 's':
             case 'arrowdown':
                 event.preventDefault();
-                changeFlow(-0.4);
+                changeFlow(event.shiftKey ? -0.1 : -0.4, event.shiftKey ? 3 : 7);
                 break;
 
             case 'q':
