@@ -61,6 +61,7 @@
     let eyeCooldown = 2.5;
     let score = 0;
     let sound = false;
+    let audioCtx = null;
     let particles = [];
 
     // ==========================================
@@ -132,33 +133,50 @@
     // SOUND AND GAME CONTROLS
     // ==========================================
 
+    function ensureAudioContext() {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtor) return null;
+        if (!audioCtx || audioCtx.state === 'closed') {
+            audioCtx = new AudioCtor();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+    }
+
+    function playTone(freq, duration = 0.06, type = 'sine', volume = 0.025, delay = 0) {
+        if (!sound) return;
+        try {
+            const ac = ensureAudioContext();
+            if (!ac) return;
+
+            const start = ac.currentTime + delay;
+            const o = ac.createOscillator();
+            const g = ac.createGain();
+
+            o.type = type;
+            o.frequency.setValueAtTime(freq, start);
+
+            g.gain.setValueAtTime(0.0001, start);
+            g.gain.linearRampToValueAtTime(volume, start + 0.008);
+            g.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+
+            o.connect(g);
+            g.connect(ac.destination);
+
+            o.start(start);
+            o.stop(start + duration + 0.01);
+        } catch (e) {
+            // Audio is optional.
+        }
+    }
+
     function addNoise(amount) {
         noise = Math.min(100, noise + amount);
 
-        if (sound && amount > 0) {
-            try {
-                const ac = new (
-                    window.AudioContext ||
-                    window.webkitAudioContext
-                )();
-
-                const o = ac.createOscillator();
-                const g = ac.createGain();
-
-                o.connect(g);
-                g.connect(ac.destination);
-
-                o.frequency.value = 160 + amount * 18;
-                g.gain.value = 0.025;
-
-                o.start();
-                o.stop(ac.currentTime + 0.055);
-
-                o.onended = () => ac.close();
-
-            } catch (e) {
-                // Audio is optional.
-            }
+        if (amount > 0) {
+            playTone(160 + amount * 18, 0.06, 'triangle', 0.025);
         }
     }
 
@@ -298,6 +316,10 @@
         if (pigmentOK && levelOK) {
             score += 1000;
 
+            playTone(523.25, 0.14, 'sine', 0.04, 0);
+            playTone(659.25, 0.16, 'sine', 0.04, 0.07);
+            playTone(783.99, 0.22, 'sine', 0.04, 0.14);
+
             spawnText(480, 165, 'GATE ALIGNED', pigments[t.pig].glow);
             spawnBurst(480, 155, pigments[t.pig].glow, 22);
             spawnBurst(n.x, n.y, pigments[n.pig].color, 14);
@@ -316,6 +338,7 @@
 
         } else {
             addNoise(18);
+            playTone(145, 0.18, 'sawtooth', 0.03, 0);
             spawnText(n.x, n.y - 78, !pigmentOK ? 'WRONG PIGMENT' : 'OFF TARGET', '#ee8b72');
             spawnBurst(n.x, n.y - 45, '#ee8b72', 10);
 
@@ -357,6 +380,8 @@
                     : 'PLAY AGAIN';
 
         } else {
+            playTone(130, 0.35, 'sawtooth', 0.04, 0);
+            playTone(98, 0.45, 'sawtooth', 0.035, 0.12);
             $('endEyebrow').textContent = 'Signal detected';
             $('endTitle').textContent = 'The sentry has awakened';
 
@@ -1709,6 +1734,9 @@
         const soundBtn = $('soundBtn');
         if (soundBtn) {
             soundBtn.textContent = sound ? 'SOUND: ON' : 'SOUND: OFF';
+        }
+        if (sound) {
+            playTone(440, 0.08, 'sine', 0.03);
         }
     }
 
