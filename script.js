@@ -1284,14 +1284,26 @@
 
         // Burning aura.
 
+        const alertActive = noise > 65;
+
         ctx.fillStyle =
-            noise > 55
-                ? 'rgba(255,90,35,.20)'
-                : 'rgba(255,150,65,.10)';
+            alertActive
+                ? 'rgba(255,65,25,.28)'
+                : noise > 40
+                    ? 'rgba(255,115,45,.16)'
+                    : 'rgba(255,150,65,.10)';
 
         ctx.beginPath();
-        ctx.arc(0, -28, 55, 0, Math.PI * 2);
+        ctx.arc(0, -28, alertActive ? 68 + Math.sin(time * 9) * 6 : 55, 0, Math.PI * 2);
         ctx.fill();
+
+        if (alertActive) {
+            ctx.strokeStyle = 'rgba(255, 110, 65, 0.55)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(0, -28, 72 + Math.sin(time * 10) * 8, 0, Math.PI * 2);
+            ctx.stroke();
+        }
 
         ctx.restore();
     }
@@ -1424,6 +1436,17 @@
             ctx.globalAlpha = 1;
         });
 
+        // High-noise danger vignette.
+
+        if (stages[level].sentry && noise > 65) {
+            const dangerAlpha = ((noise - 65) / 35) * (0.28 + Math.sin(time * 8) * 0.08);
+            const vig = ctx.createRadialGradient(W / 2, H / 2, 220, W / 2, H / 2, 580);
+            vig.addColorStop(0, 'rgba(220, 75, 45, 0)');
+            vig.addColorStop(1, `rgba(220, 75, 45, ${dangerAlpha})`);
+            ctx.fillStyle = vig;
+            ctx.fillRect(0, 0, W, H);
+        }
+
         // HUD strip.
 
         ctx.fillStyle = 'rgba(5,13,10,.65)';
@@ -1491,47 +1514,55 @@
         time += delta;
 
         if (gameState === 'playing') {
-            // Gradually reduce noise.
+            // Gradually reduce noise (slower when nearing alert threshold).
 
-            noise = Math.max(0, noise - delta * 2.5);
+            const decayRate = noise > 65 ? 1.6 : 2.8;
+            noise = Math.max(0, noise - delta * decayRate);
 
-            // Update sentry movement.
+            // Trigger sentry failure if noise reaches maximum.
 
-            if (stages[level].sentry) {
-                sentryX = 480 + Math.sin(time * 0.65) * 180;
-            }
+            if (stages[level].sentry && noise >= 100) {
+                finish(false);
+                updateHud();
+            } else {
+                // Update sentry movement.
 
-            // Update predator-eye warning.
-
-            if (stages[level].eyes) {
-                eyeNode = noise > 65
-                    ? Math.floor(time * 2) % nodes.length
-                    : -1;
-            }
-
-            // Update vessel liquid levels based on flow rate.
-
-            nodes.forEach(n => {
-                n.level += n.flow * delta * 6.5;
-
-                if (n.level >= 100) {
-                    n.level = 100;
-                    n.flow = -Math.abs(n.flow) * 0.65;
-                } else if (n.level <= 0) {
-                    n.level = 0;
-                    n.flow = Math.abs(n.flow) * 0.65;
+                if (stages[level].sentry) {
+                    sentryX = 480 + Math.sin(time * 0.65) * 180;
                 }
 
-                if (n.pigmentPulse > 0) {
-                    n.pigmentPulse = Math.max(
-                        0,
-                        n.pigmentPulse - delta * 1.8
-                    );
-                }
-            });
+                // Update predator-eye warning.
 
-            updateParticles(delta);
-            updateHud();
+                if (stages[level].eyes) {
+                    eyeNode = noise > 65
+                        ? Math.floor(time * 2) % nodes.length
+                        : -1;
+                }
+
+                // Update vessel liquid levels based on flow rate.
+
+                nodes.forEach(n => {
+                    n.level += n.flow * delta * 6.5;
+
+                    if (n.level >= 100) {
+                        n.level = 100;
+                        n.flow = -Math.abs(n.flow) * 0.65;
+                    } else if (n.level <= 0) {
+                        n.level = 0;
+                        n.flow = Math.abs(n.flow) * 0.65;
+                    }
+
+                    if (n.pigmentPulse > 0) {
+                        n.pigmentPulse = Math.max(
+                            0,
+                            n.pigmentPulse - delta * 1.8
+                        );
+                    }
+                });
+
+                updateParticles(delta);
+                updateHud();
+            }
         } else {
             updateParticles(delta);
         }
