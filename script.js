@@ -786,6 +786,25 @@
         ctx.font = '10px Inter,Arial';
         ctx.fillText(Math.round(n.level) + '%', 0, 98);
 
+        // Mini flow rate gauge and numeric readout.
+
+        const flowNorm = Math.max(-1, Math.min(1, n.flow / 3.5));
+        ctx.fillStyle = 'rgba(10, 20, 16, 0.8)';
+        ctx.fillRect(-26, 105, 52, 5);
+        ctx.fillStyle = n.flow >= 0 ? '#8ac7a2' : '#e09a72';
+        if (flowNorm >= 0) {
+            ctx.fillRect(0, 105, flowNorm * 26, 5);
+        } else {
+            ctx.fillRect(flowNorm * 26, 105, -flowNorm * 26, 5);
+        }
+        ctx.fillStyle = 'rgba(220,232,216,0.55)';
+        ctx.fillRect(-0.5, 104, 1, 7);
+
+        const flowLabel = (n.flow >= 0 ? '+' : '') + n.flow.toFixed(1) + ' flow';
+        ctx.fillStyle = n.flow >= 0 ? '#a5d4b6' : '#e4a782';
+        ctx.font = '9px Inter,Arial';
+        ctx.fillText(flowLabel, 0, 121);
+
         // Selected vessel outline.
 
         if (sel) {
