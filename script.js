@@ -1320,8 +1320,48 @@
     // MAIN DRAW FUNCTION
     // ==========================================
 
+    function drawTargetVineLink() {
+        const t = currentTarget();
+        if (!t || !nodes[t.node]) return;
+
+        const n = nodes[t.node];
+        const p = pigments[t.pig];
+        const pulse = 0.55 + Math.sin(time * 4.5) * 0.25;
+        const cpX = (n.x + 480) * 0.5;
+        const cpY = Math.min(n.y, 175) - 42;
+
+        ctx.save();
+
+        // Outer chromatic vine glow.
+        ctx.strokeStyle = p.glow;
+        ctx.globalAlpha = 0.24 * pulse;
+        ctx.lineWidth = 10;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(n.x, n.y - 60);
+        ctx.quadraticCurveTo(cpX, cpY, 480, 175);
+        ctx.stroke();
+
+        // Animated energy dashes flowing toward the gate.
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 10]);
+        ctx.lineDashOffset = -time * 48;
+        ctx.shadowColor = p.glow;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.moveTo(n.x, n.y - 60);
+        ctx.quadraticCurveTo(cpX, cpY, 480, 175);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        ctx.restore();
+    }
+
     function draw() {
         drawBackground();
+        drawTargetVineLink();
         drawGate();
         drawEyes();
 
