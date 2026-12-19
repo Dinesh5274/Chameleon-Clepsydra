@@ -64,6 +64,14 @@
     let sound = false;
     let audioCtx = null;
     let particles = [];
+    const fireflies = Array.from({ length: 24 }, (_, idx) => ({
+        x: (idx * 97 + 43) % W,
+        y: 38 + ((idx * 61) % 345),
+        r: 1.2 + (idx % 3) * 0.7,
+        speed: 0.35 + (idx % 5) * 0.12,
+        drift: 14 + (idx % 4) * 9,
+        phase: idx * 1.13
+    }));
 
     // ==========================================
     // STAGE RESET
@@ -539,6 +547,24 @@
 
         ctx.fillStyle = mist;
         ctx.fillRect(0, 250, 960, 190);
+
+        // Ambient bioluminescent fireflies drifting through the canopy.
+
+        fireflies.forEach(f => {
+            const fx = (f.x + Math.sin(time * f.speed + f.phase) * f.drift + W) % W;
+            const fy = f.y + Math.cos(time * (f.speed * 0.9) + f.phase) * 11;
+            const blink = 0.28 + 0.55 * (0.5 + 0.5 * Math.sin(time * 2.1 + f.phase * 2));
+
+            ctx.save();
+            ctx.globalAlpha = blink;
+            ctx.fillStyle = '#c8f0a8';
+            ctx.shadowColor = '#a8e890';
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(fx, fy, f.r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        });
     }
 
     // ==========================================
@@ -721,6 +747,24 @@
         );
 
         ctx.stroke();
+
+        // Subtle rising liquid bubbles driven by flow direction and speed.
+
+        if (n.level > 6) {
+            const bubbleSpeed = 12 + Math.abs(n.flow) * 10;
+            const liquidHeight = Math.max(8, 42 - surfaceY);
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+            for (let b = 0; b < 5; b++) {
+                const bx = Math.sin(b * 2.3 + (n.phase || 0) + time * 1.2) * 17;
+                const progress = ((time * bubbleSpeed * 0.04 + b * 0.21 + (n.phase || 0)) % 1);
+                const by = 42 - progress * liquidHeight;
+                if (by > surfaceY + 3) {
+                    ctx.beginPath();
+                    ctx.arc(bx, by, 1.3 + (b % 2) * 0.9, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
 
         ctx.restore();
 
