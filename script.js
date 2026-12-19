@@ -325,13 +325,14 @@
         const levelOK = Math.abs(n.level - t.level) <= 5;
 
         if (pigmentOK && levelOK) {
-            score += 1000;
+            const stealthBonus = Math.round(Math.max(0, 100 - noise) * 5);
+            score += 1000 + stealthBonus;
 
             playTone(523.25, 0.14, 'sine', 0.04, 0);
             playTone(659.25, 0.16, 'sine', 0.04, 0.07);
             playTone(783.99, 0.22, 'sine', 0.04, 0.14);
 
-            spawnText(480, 165, 'GATE ALIGNED', pigments[t.pig].glow);
+            spawnText(480, 165, `GATE ALIGNED +${1000 + stealthBonus}`, pigments[t.pig].glow);
             spawnBurst(480, 155, pigments[t.pig].glow, 22);
             spawnBurst(n.x, n.y, pigments[n.pig].color, 14);
 
@@ -380,10 +381,12 @@
                     ? 'Starter route mastered'
                     : 'Network synchronized';
 
+            const elapsedSec = time.toFixed(1);
+
             $('endText').textContent =
                 level === 0
-                    ? 'You matched the pigment and vessel level. The deeper chromatic jungle is now open.'
-                    : 'All three clepsydra nodes released their gates. You crossed the sentry route without being caught.';
+                    ? `You matched the pigment and vessel level in ${elapsedSec}s (Score: ${score}). The deeper chromatic jungle is now open.`
+                    : `All three clepsydra nodes released their gates in ${elapsedSec}s (Score: ${score}). You crossed the sentry route without being caught.`;
 
             $('endBtn').textContent =
                 level === 0
@@ -416,10 +419,13 @@
         $('levelStat').textContent =
             n ? Math.round(n.level) + '%' : '—';
 
-        $('targetStat').textContent =
-            t
-                ? pigments[t.pig].name + ' · ' + t.level + '%'
-                : 'COMPLETE';
+        const targetEl = $('targetStat');
+        if (t) {
+            const p = pigments[t.pig];
+            targetEl.innerHTML = `<span class="swatch" style="background:${p.color};box-shadow:0 0 8px ${p.glow}"></span>${p.name} · ${t.level}%`;
+        } else {
+            targetEl.textContent = 'COMPLETE';
+        }
 
         $('noiseStat').textContent =
             Math.round(noise) + '%';
@@ -1600,7 +1606,7 @@
         ctx.textAlign = 'right';
 
         ctx.fillText(
-            'GATES ' + targetIndex + '/' + stages[level].targets.length,
+            'GATES ' + targetIndex + '/' + stages[level].targets.length + ' · ' + score + ' PTS',
             925,
             39
         );
