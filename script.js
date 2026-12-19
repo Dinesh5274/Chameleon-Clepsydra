@@ -1358,9 +1358,19 @@
                     : -1;
             }
 
-            // Update pigment indicator animations.
+            // Update vessel liquid levels based on flow rate.
 
             nodes.forEach(n => {
+                n.level += n.flow * delta * 6.5;
+
+                if (n.level >= 100) {
+                    n.level = 100;
+                    n.flow = -Math.abs(n.flow) * 0.65;
+                } else if (n.level <= 0) {
+                    n.level = 0;
+                    n.flow = Math.abs(n.flow) * 0.65;
+                }
+
                 if (n.pigmentPulse > 0) {
                     n.pigmentPulse = Math.max(
                         0,
@@ -1368,6 +1378,8 @@
                     );
                 }
             });
+
+            updateHud();
         }
 
         draw();
