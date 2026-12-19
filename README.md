@@ -11,20 +11,22 @@
 4. Choose the required pigment.
 5. Open the gate when the vessel matches both the target pigment and target level.
 
-In Level 2, work carefully: sentries patrol the area and camouflage eyes monitor the stations. Adjustments can create a noise signature, so avoid rushing.
+In Level 2, work carefully: sentries patrol the area and camouflage eyes sweep between stations. Adjustments create a noise signature, and lingering on a station locked by a predator eye spikes noise sharply—switch nodes before its ring completes. Keep noise low when opening a gate to earn a stealth score bonus.
 
 ## Controls
 
 | Action | Keyboard | Mouse |
 |---|---|---|
 | Start, continue, or retry | Enter | Use the on-screen button |
-| Select a vine node | 1, 2, or 3 | Click a node panel in the scene |
-| Increase flow | W or Up Arrow | Use **+ FLOW** |
-| Decrease flow | S or Down Arrow | Use **− FLOW** |
+| Select a vine node | 1, 2, 3, or Left/Right Arrow | Click a node panel in the scene |
+| Increase flow | W or Up Arrow (hold Shift for fine tuning) | Use **+ FLOW** |
+| Decrease flow | S or Down Arrow (hold Shift for fine tuning) | Use **− FLOW** |
 | Previous pigment | Q | Use **◀ PIGMENT** |
 | Next pigment | E | Use **PIGMENT ▶** |
 | Open the gate | Space | Use **OPEN GATE** |
-| Restart the current level | R | Use the on-screen restart control, if shown |
+| Pause / resume | P or Escape | — |
+| Restart the current level | R | Use **↻ RESTART LEVEL** |
+| Toggle sound effects | — | Use **SOUND: OFF / ON** |
 
 ## Levels
 
