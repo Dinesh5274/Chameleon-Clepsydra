@@ -1405,48 +1405,77 @@
     // ==========================================
 
     window.addEventListener('keydown', event => {
+        const key = event.key.toLowerCase();
+
+        if (gameState === 'intro') {
+            if (key === 'enter' || key === ' ') {
+                event.preventDefault();
+                resetStage(0);
+            }
+            return;
+        }
+
+        if (gameState === 'won' || gameState === 'lost') {
+            if (key === 'enter') {
+                event.preventDefault();
+                handleEndAction();
+            } else if (key === 'r') {
+                event.preventDefault();
+                resetStage(level);
+            }
+            return;
+        }
+
         if (gameState !== 'playing') return;
 
-        switch (event.key) {
-            case 'ArrowLeft':
+        switch (key) {
+            case '1':
+            case '2':
+            case '3':
                 event.preventDefault();
-                chooseNode(
-                    (selected - 1 + nodes.length) % nodes.length
-                );
+                chooseNode(Number(key) - 1);
                 break;
 
-            case 'ArrowRight':
+            case 'arrowleft':
                 event.preventDefault();
-                chooseNode(
-                    (selected + 1) % nodes.length
-                );
+                chooseNode((selected - 1 + nodes.length) % nodes.length);
                 break;
 
-            case 'ArrowUp':
+            case 'arrowright':
                 event.preventDefault();
-                changeFlow(1);
+                chooseNode((selected + 1) % nodes.length);
                 break;
 
-            case 'ArrowDown':
+            case 'w':
+            case 'arrowup':
                 event.preventDefault();
-                changeFlow(-1);
+                changeFlow(0.4);
                 break;
 
-            case ' ':
+            case 's':
+            case 'arrowdown':
+                event.preventDefault();
+                changeFlow(-0.4);
+                break;
+
+            case 'q':
+                event.preventDefault();
+                changePigment(-1);
+                break;
+
+            case 'e':
                 event.preventDefault();
                 changePigment(1);
                 break;
 
-            case 'Enter':
+            case ' ':
                 event.preventDefault();
                 openGate();
                 break;
 
-            case 'Escape':
+            case 'r':
                 event.preventDefault();
-                if (gameState === 'playing') {
-                    gameState = 'paused';
-                }
+                resetStage(level);
                 break;
         }
     });
