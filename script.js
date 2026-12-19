@@ -1345,14 +1345,32 @@
             const y = 92 + Math.sin(time * 1.7 + i * 2) * 14;
 
             const active = eyeNode === i;
+            const targetNode = nodes[i];
+
+            if (active && targetNode) {
+                const beamAlpha = 0.08 + eyeAlert * 0.22;
+                ctx.save();
+                const beam = ctx.createLinearGradient(x, y, targetNode.x, targetNode.y);
+                beam.addColorStop(0, `rgba(243, 208, 139, ${beamAlpha})`);
+                beam.addColorStop(1, `rgba(238, 139, 114, ${beamAlpha * 0.35})`);
+                ctx.fillStyle = beam;
+                ctx.beginPath();
+                ctx.moveTo(x - 10, y + 6);
+                ctx.lineTo(x + 10, y + 6);
+                ctx.lineTo(targetNode.x + 56, targetNode.y + 40);
+                ctx.lineTo(targetNode.x - 56, targetNode.y + 40);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
 
             ctx.save();
             ctx.translate(x, y);
 
             ctx.globalAlpha = active ? 0.95 : 0.42;
 
-            ctx.fillStyle = active ? '#d5b87c' : '#8da77b';
-            ctx.shadowColor = active ? '#f3d08b' : '#6b9b69';
+            ctx.fillStyle = active ? (eyeAlert > 0.65 ? '#ee8b72' : '#d5b87c') : '#8da77b';
+            ctx.shadowColor = active ? (eyeAlert > 0.65 ? '#ff7a55' : '#f3d08b') : '#6b9b69';
             ctx.shadowBlur = active ? 22 : 8;
 
             ctx.beginPath();
@@ -1371,19 +1389,31 @@
             ctx.arc(2, -2, 2.5, 0, Math.PI * 2);
             ctx.fill();
 
+            if (active && eyeAlert > 0) {
+                ctx.shadowBlur = 0;
+                ctx.strokeStyle = eyeAlert > 0.65 ? '#ff8b6b' : '#f3d7a4';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * eyeAlert);
+                ctx.stroke();
+            }
+
             ctx.restore();
         }
 
         if (eyeNode >= 0) {
-            ctx.fillStyle = 'rgba(231,179,104,.10)';
+            const onWatched = selected === eyeNode;
+            ctx.fillStyle = onWatched ? 'rgba(238,139,114,.09)' : 'rgba(231,179,104,.06)';
             ctx.fillRect(0, 0, W, H);
 
-            ctx.fillStyle = '#f3d7a4';
+            ctx.fillStyle = onWatched ? '#ffad96' : '#f3d7a4';
             ctx.font = '600 12px Inter,Arial';
             ctx.textAlign = 'center';
 
             ctx.fillText(
-                'PREDATOR GAZE — REPOSITION!',
+                onWatched
+                    ? 'PREDATOR GAZE LOCKED — SWITCH NODE!'
+                    : 'PREDATOR GAZE ON ' + (nodes[eyeNode]?.name.toUpperCase() || 'NODE') + ' — STAY CLEAR',
                 480,
                 555
             );
@@ -1556,12 +1586,48 @@
                     sentryX = 480 + Math.sin(time * 0.65) * 180;
                 }
 
-                // Update predator-eye warning.
+                // Update predator-eye gaze lock-on and evasion.
 
-                if (stages[level].eyes) {
-                    eyeNode = noise > 65
-                        ? Math.floor(time * 2) % nodes.length
-                        : -1;
+                if (stages[level].eyes && nodes.length > 0) {
+                    if (eyeNode < 0) {
+                        eyeCooldown -= delta * (noise > 55 ? 1.6 : 1);
+                        if (eyeCooldown <= 0) {
+                            eyeNode = Math.random() < 0.7
+                                ? selected
+                                : Math.floor(Math.random() * nodes.length);
+                            eyeTimer = 0;
+                            eyeAlert = 0;
+                            playTone(280, 0.14, 'triangle', 0.02);
+                        }
+                    } else {
+                        eyeTimer += delta;
+                        const watchingSelected = selected === eyeNode;
+                        const chargeRate = watchingSelected
+                            ? (noise > 65 ? 0.5 : 0.34)
+                            : 0.16;
+                        eyeAlert = Math.min(1, eyeAlert + delta * chargeRate);
+
+                        if (eyeAlert >= 1) {
+                            const watched = nodes[eyeNode];
+                            if (watchingSelected && watched) {
+                                addNoise(22);
+                                playTone(190, 0.24, 'sawtooth', 0.035);
+                                spawnText(watched.x, watched.y - 84, 'SPOTTED! +22 NOISE', '#ff9b82');
+                                spawnBurst(watched.x, watched.y - 20, '#ee8b72', 16);
+                                $('fieldNotes').textContent =
+                                    'A camouflage eye caught you lingering. Switch nodes before its ring completes.';
+                            }
+                            eyeNode = -1;
+                            eyeAlert = 0;
+                            eyeTimer = 0;
+                            eyeCooldown = Math.max(2.2, 4.8 - noise * 0.025);
+                        } else if (!watchingSelected && eyeTimer > 4.2) {
+                            eyeNode = -1;
+                            eyeAlert = 0;
+                            eyeTimer = 0;
+                            eyeCooldown = 3.2;
+                        }
+                    }
                 }
 
                 // Update vessel liquid levels based on flow rate.
