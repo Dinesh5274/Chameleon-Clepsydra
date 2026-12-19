@@ -1391,25 +1391,40 @@
     // MOUSE INPUT
     // ==========================================
 
+    function getCanvasPoint(event) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: (event.clientX - rect.left) * (W / rect.width),
+            y: (event.clientY - rect.top) * (H / rect.height)
+        };
+    }
+
+    function findNodeAt(x, y) {
+        return nodes.findIndex(n =>
+            x >= n.x - 52 &&
+            x <= n.x + 52 &&
+            y >= n.y - 68 &&
+            y <= n.y + 104
+        );
+    }
+
     canvas.addEventListener('click', event => {
         if (gameState !== 'playing') return;
 
-        const rect = canvas.getBoundingClientRect();
+        const pt = getCanvasPoint(event);
+        const idx = findNodeAt(pt.x, pt.y);
+        if (idx >= 0) {
+            chooseNode(idx);
+        }
+    });
 
-        const scaleX = W / rect.width;
-        const scaleY = H / rect.height;
-
-        const mouseX = (event.clientX - rect.left) * scaleX;
-        const mouseY = (event.clientY - rect.top) * scaleY;
-
-        nodes.forEach((n, i) => {
-            const dx = mouseX - n.x;
-            const dy = mouseY - n.y;
-
-            if (Math.sqrt(dx * dx + dy * dy) < 42) {
-                chooseNode(i);
-            }
-        });
+    canvas.addEventListener('mousemove', event => {
+        if (gameState !== 'playing') {
+            canvas.style.cursor = 'default';
+            return;
+        }
+        const pt = getCanvasPoint(event);
+        canvas.style.cursor = findNodeAt(pt.x, pt.y) >= 0 ? 'pointer' : 'crosshair';
     });
 
     // ==========================================
